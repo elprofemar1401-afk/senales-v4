@@ -92,6 +92,11 @@
         reglas: CLAVES.map(k => ({ id: k, nombre: NOMBRES[k], on: R[k][n - 1] === 1, desde: desde(k), cambioHoy: R[k][n - 1] !== R[k][n - 2] })),
         serie: cerr.slice(-120).map(x => [x.fecha, x.c])
       };
+      const hace = new Date(Date.parse(cerr[n - 1].fecha) - 365 * 864e5).toISOString().slice(0, 10), sm = simularMoneda(cerr, hace);
+      out.monedas[m].hist = { curva: sm.curva.map(x => [x[0], x[3]]), marcas: sm.marcas, episodios: sm.episodios, nCerr: sm.nCerr, nGan: sm.nGan, final: sm.final, hold: sm.hold };
+      // última entrada/salida completa en toda la historia disponible (≈ 1000 días)
+      const todoH = simularMoneda(cerr, cerr[0].fecha);
+      out.monedas[m].ultimoEpi = todoH.episodios.slice(-2);
     }
     // pesos objetivo (papel_diario.pesos_por_dia)
     const fechas = Object.keys(S.BTC).filter(f => MON.every(m => !isNaN(S[m][f]))).sort();
@@ -133,6 +138,67 @@
     return out;
   }
 
+
+  /* Historia larga (desde 2017) paginando de a 1000 velas. Solo velas cerradas. */
+  const LARGO = {};
+  async function velasLargas(sym) {
+    if (LARGO[sym] && Date.now() - LARGO[sym].at < 3600000) return LARGO[sym].data;
+    let out = [], start = 0;
+    for (let k = 0; k < 6; k++) {
+      let raw = null, err;
+      for (const h of HOSTS) {
+        try { const r = await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=1d&limit=1000&startTime=${start}`); if (!r.ok) throw new Error(r.status); raw = await r.json(); break; } catch (e) { err = e; }
+      }
+      if (!raw) throw err;
+      out = out.concat(raw.map(k => ({ t: k[0], fecha: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], fin: k[6] })));
+      if (raw.length < 1000) break;
+      start = raw[raw.length - 1][0] + 1;
+    }
+    out = out.filter(x => x.fin < Date.now());
+    LARGO[sym] = { at: Date.now(), data: out }; return out;
+  }
+
+  /* Simulación de una moneda siguiendo la V4: exposición = reglas compradas / 6,
+     cambios ejecutados al cierre con 0,15 % por lado. Devuelve curva, compras/ventas y operaciones por regla. */
+  function simularMoneda(d, desde, capital = 1000) {
+    const { R } = reglas(d), c = d.map(x => x.c), n = d.length;
+    let i0 = d.findIndex(x => x.fecha >= desde); if (i0 < 1) i0 = 1;
+    let eq = capital, hold = capital * (1 - COSTO_LADO), w = 0, pico = capital, dd = 0, costos = 0;
+    const curva = [], marcas = [], ops = [], epi = [];
+    const abiertas = {};
+    for (let i = i0; i < n; i++) {
+      const r = c[i] / c[i - 1] - 1;
+      if (i > i0) { eq *= 1 + w * r; hold *= 1 + r; }
+      const s = media6(R, i), nw = isNaN(s) ? 0 : s;
+      if (Math.abs(nw - w) > 1e-9) {
+        const cst = Math.abs(nw - w) * eq * COSTO_LADO; eq -= cst; costos += cst;
+        marcas.push({ fecha: d[i].fecha, precio: c[i], tipo: nw > w ? "COMPRA" : "VENTA", de: Math.round(w * 6), a: Math.round(nw * 6) });
+        if (w === 0 && nw > 0) epi.push({ entrada: d[i].fecha, pe: c[i], eq0: eq + cst, max: Math.round(nw * 6) });
+        else if (nw === 0 && epi.length && !epi[epi.length - 1].salida) Object.assign(epi[epi.length - 1], { salida: d[i].fecha, ps: c[i], ret: eq / epi[epi.length - 1].eq0 - 1 });
+        if (epi.length && !epi[epi.length - 1].salida) epi[epi.length - 1].max = Math.max(epi[epi.length - 1].max, Math.round(nw * 6));
+        w = nw;
+      }
+      for (const k of CLAVES) {
+        const on = R[k][i] === 1;
+        if (on && !abiertas[k]) abiertas[k] = { regla: NOMBRES[k], entrada: d[i].fecha, pe: c[i] };
+        else if (!on && abiertas[k]) { const a = abiertas[k]; ops.push({ ...a, salida: d[i].fecha, ps: c[i], ret: (c[i] * (1 - COSTO_LADO)) / (a.pe * (1 + COSTO_LADO)) - 1, dias: (Date.parse(d[i].fecha) - Date.parse(a.entrada)) / 864e5 }); delete abiertas[k]; }
+      }
+      pico = Math.max(pico, eq); dd = Math.min(dd, eq / pico - 1);
+      curva.push([d[i].fecha, eq, hold, c[i]]);
+    }
+    let ph = 0, ddh = 0; for (const x of curva) { ph = Math.max(ph, x[2]); ddh = Math.min(ddh, x[2] / ph - 1); }
+    const abiertasL = Object.values(abiertas).map(a => ({ ...a, ret: c[n - 1] / a.pe - 1 }));
+    const ab = epi.length && !epi[epi.length - 1].salida ? epi[epi.length - 1] : null;
+    if (ab) Object.assign(ab, { ret: eq / ab.eq0 - 1, abierta: true });
+    const cerr = epi.filter(e => !e.abierta), gan = cerr.filter(o => o.ret > 0), per = cerr.filter(o => o.ret <= 0);
+    const prom = a => a.length ? a.reduce((s, o) => s + o.ret, 0) / a.length : 0;
+    return { curva, marcas, ops, abiertas: abiertasL, final: eq, hold, dd, ddHold: ddh, costos, expHoy: w,
+      episodios: epi, nCerr: cerr.length, nGan: gan.length,
+      acierto: cerr.length ? gan.length / cerr.length : 0, promGan: prom(gan), promPer: prom(per),
+      mejor: cerr.reduce((m, o) => o.ret > (m?.ret ?? -1) ? o : m, null), peor: cerr.reduce((m, o) => o.ret < (m?.ret ?? 9) ? o : m, null),
+      sumGan: gan.reduce((s, o) => s + o.ret, 0), sumPer: per.reduce((s, o) => s + o.ret, 0) };
+  }
+
   /* Huella de la señal cerrada: si cambia, hay alerta. */
   const huella = r => MON.map(m => `${m}:${Math.round(r.monedas[m].exp * 6)}`).join("|") + "|" +
     ["V4", "Conservadora"].map(k => MON.map(m => r.carteras[k].pesos[m].toFixed(4)).join(",")).join("|");
@@ -156,5 +222,5 @@
     return { titulo: "Cambió la señal V4 al cierre del " + r.monedas.BTC.fecha, cuerpo: [...partes, ...ops].join(" · ") || "Cambió la distribución de las carteras." };
   }
 
-  g.V4 = { leer, guardar, revisarCambio, MON, CAPITAL, INICIO, NOMBRES, CLAVES, calcular, reglas, velas, huella };
+  g.V4 = { velasLargas, simularMoneda, COSTO_LADO, leer, guardar, revisarCambio, MON, CAPITAL, INICIO, NOMBRES, CLAVES, calcular, reglas, velas, huella };
 })(typeof self !== "undefined" ? self : globalThis);

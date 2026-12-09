@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Señales V4</title>
-<meta name="description" content="Precios en vivo de BTC, ETH y SOL, señal diaria del sistema V4 y carteras en papel. Solo simulación.">
+<meta name="description" content="Qué dice hoy el sistema V4 para BTC, ETH y SOL, simulador de compras y ventas históricas y práctica con operaciones simuladas. Solo simulación.">
 <meta name="theme-color" content="#121417">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,63 +15,84 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: instrumento de trabajo, sobrio y exacto; se lee de un vistazo en el celular.
-   IDEA: un tablero de seis luces por moneda, como el panel de una cabina.
-   PICTURE: cada moneda es una tarjeta con precio grande y sus 6 reglas encendidas o apagadas.
-   COLOUR and TYPE: negro tinta, verde señal para "comprado", bermellón para "fuera"; Sofia Sans Condensed + Instrument Sans.
-   LAYOUT: una columna, barra de pestañas abajo al alcance del pulgar; en pantallas anchas, tarjetas en rejilla. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#0e1013);--card:light-dark(#fff,#171a1f);--ink:light-dark(#111316,#eef0f2);--mut:light-dark(#5d6670,#9aa3ad);--line:light-dark(#e2e3df,#262a31);--on:#00a862;--onBg:light-dark(#e3f6ec,#0f2a1e);--off:#ff4a1c;--offBg:light-dark(#fdebe5,#2c1510);--warn:light-dark(#a86400,#ffb547)}
+/* VOICE: instrumento de trabajo para alguien no técnico: primero el veredicto, después el porqué.
+   IDEA: un semáforo de trading: cada moneda dice COMPRAR, VENDER, MANTENER o ESPERAR en grande.
+   PICTURE: el gráfico de un año con las compras (▲) y ventas (▼) reales del sistema marcadas.
+   COLOUR and TYPE: tinta negra, verde señal = compra, bermellón = venta, ámbar = esperar; Sofia Sans Condensed + Instrument Sans.
+   LAYOUT: una columna, pestañas abajo al alcance del pulgar; en pantallas anchas, tarjetas en rejilla. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#0e1013);--card:light-dark(#fff,#171a1f);--ink:light-dark(#111316,#eef0f2);--mut:light-dark(#5d6670,#9aa3ad);--line:light-dark(#e2e3df,#262a31);--on:#00a862;--onBg:light-dark(#e3f6ec,#0f2a1e);--off:#ff4a1c;--offBg:light-dark(#fdebe5,#2c1510);--wait:light-dark(#9a5b00,#ffb547);--waitBg:light-dark(#fff3dc,#2c2310);--hold:light-dark(#1f5fd1,#7aa7ff);--holdBg:light-dark(#e6eefc,#141f33)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-h1,h2,.big{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1,h2,h3,.big,.verd b{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
 header h1{font-size:26px;flex:1;white-space:nowrap}
 .estado{font-size:13px;color:var(--mut);text-align:right;line-height:1.3}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px;vertical-align:1px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:6px;vertical-align:0}
 .dot.ok{background:var(--on)}.dot.mal{background:var(--off)}
 main{padding:14px max(4vw,16px);max-width:1240px;margin:0 auto}
 .vista{display:none}.vista.on{display:block}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .fila{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.mon{font-size:30px}.big{font-size:clamp(34px,10vw,44px);white-space:nowrap}
+.big{font-size:clamp(32px,9vw,42px);white-space:nowrap}
 .sub{color:var(--mut);font-size:14px}
 .up{color:var(--on)}.dn{color:var(--off)}
-.luces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0 6px}
-.luz{height:30px;border-radius:8px;background:var(--offBg);border:2px solid var(--off)}
-.luz.on{background:var(--on);border-color:var(--on)}
-.luz.cambia{outline:2px dashed var(--warn);outline-offset:2px}
-.exp{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px 10px;font-size:15px;margin-top:6px}.exp.lista{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:flex-start}
-.exp b{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-size:22px}
-.prov{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
-.prov.dif{background:light-dark(#fff4e0,#2c2310);color:var(--ink)}
-details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px}
-.reg{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
-.chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
-.chip.on{background:var(--onBg);color:var(--on)}.chip.off{background:var(--offBg);color:var(--off)}
-.reg .d{grid-column:2/4;color:var(--mut);font-size:13px}
-.spark{height:56px;margin-top:10px}.spark svg{width:100%;height:100%;display:block}
+h2{font-size:26px;margin:22px 0 10px}h3{font-size:21px;margin:0 0 6px}
+.titular{font-size:clamp(26px,7vw,34px);margin:2px 0 6px}
+.verd{display:flex;align-items:center;gap:12px;border-radius:14px;padding:12px 14px;margin:12px 0 10px}
+.verd{flex-wrap:wrap}.verd b{font-size:30px;letter-spacing:.5px;flex:none;white-space:nowrap}.verd span{flex:1 1 140px}
+.verd span{font-size:14px;line-height:1.35;color:var(--ink)}
+.verd.buy{background:var(--onBg);color:var(--on)}.verd.sell{background:var(--offBg);color:var(--off)}
+.verd.wait{background:var(--waitBg);color:var(--wait)}.verd.hold{background:var(--holdBg);color:var(--hold)}
+.porque{margin:0 0 10px;font-size:15px}
+.nivel{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 12px;border-radius:12px;background:var(--bg);margin-bottom:8px;font-size:14px;align-items:center}
+.nivel .ic{font-size:20px;line-height:1;grid-row:span 2}
+.nivel b{font-size:16px}
+.prov{padding:10px 12px;border-radius:12px;font-size:14px;margin-bottom:8px;background:var(--waitBg)}
+.reglas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 4px}
+.rg{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.2;background:var(--offBg)}
+.rg.on{background:var(--onBg)}
+.rg i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--off)}
+.rg.on i{background:var(--on)}
+.rg.cambia{outline:2px dashed var(--wait);outline-offset:1px}
+.fig{position:relative;height:190px;margin:10px 0 4px}.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ley{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.ley i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.histo{font-size:14px;margin:8px 0}
+details{margin-top:8px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px}
+.reg{padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.campos label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kpi small{display:block;color:var(--mut);font-size:13px}
+.kpi b{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-size:26px;white-space:nowrap}
+.honesto{border-left:4px solid var(--wait);background:var(--waitBg);padding:12px 14px;border-radius:0 12px 12px 0;font-size:15px;margin:12px 0}
 .meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}
 .meter i{display:block;height:100%}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 td.n,th.n{text-align:right;white-space:nowrap}
 .scroll{overflow-x:auto}
-h2{font-size:24px;margin:22px 0 10px}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button.verde{background:var(--on);color:#fff;border-color:var(--on)}
+button.rojo{background:none;color:var(--off);border-color:var(--off)}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--wait);outline-offset:2px}
 label.sw{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px}
-label.sw input{width:22px;height:22px;accent-color:var(--on)}
-.aviso{display:none;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--warn);color:#111;font-weight:600}
+label.sw input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--on)}
+.aviso{display:none;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--wait);color:#111;font-weight:600}
 .aviso.on{display:block}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;min-height:60px;color:var(--mut);font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;min-height:60px;padding:0 4px;color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 nav button[aria-current=true]{color:var(--ink)}
 nav svg{width:22px;height:22px}
 .vacio{color:var(--mut);font-size:15px;padding:8px 0}
 .pie{color:var(--mut);font-size:13px;margin-top:24px}
-@media(prefers-reduced-motion:no-preference){.flash{animation:fl .8s}@keyframes fl{from{background:light-dark(#fff4e0,#2c2310)}}}
+.pos{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
 </style>
 </head>
 <body>
@@ -82,46 +103,77 @@ nav svg{width:22px;height:22px}
 <main>
   <div class="aviso" id="aviso" role="status"></div>
 
-  <section class="vista on" id="v-senales" aria-label="Señales">
-    <p class="sub" id="resumen">Cargando velas diarias de Binance…</p>
+  <section class="vista on" id="v-hoy" aria-label="Qué hacer hoy">
+    <h2 class="titular" id="titular">Cargando la señal…</h2>
+    <p class="sub" id="resumen">Leyendo velas diarias de Binance.</p>
     <div class="grid" id="monedas"></div>
-    <p class="pie">Cada luz es una de las 6 reglas de tendencia; verde = comprada. La V4 pone en cada moneda (reglas compradas ÷ 6) de su tercio del capital. La señal oficial es la del cierre diario (7:00 p. m. hora Bogotá); "si cerrara ahora" usa el precio en vivo y puede cambiar hasta el cierre.</p>
+    <p class="pie">La señal se decide al cierre diario de Binance (7:00 p. m. hora Bogotá) y vale hasta el siguiente cierre. "Si cerrara ahora" usa el precio en vivo y puede cambiar hasta esa hora. Los % son de lo que tú asignes a cada moneda.</p>
   </section>
 
-  <section class="vista" id="v-carteras" aria-label="Carteras en papel">
+  <section class="vista" id="v-sim" aria-label="Simulador">
+    <div class="card">
+      <h3>¿Cuánto habrías ganado siguiendo la V4?</h3>
+      <p class="sub" style="margin:0">Compra y vende exactamente cuando lo dijo el sistema, con 0,15 % de comisión por operación, y lo compara con comprar una vez y no hacer nada.</p>
+      <div class="seg" id="sim-mon" role="group" aria-label="Moneda" style="margin-top:12px"><button aria-pressed="true" data-m="BTC">BTC</button><button aria-pressed="false" data-m="ETH">ETH</button><button aria-pressed="false" data-m="SOL">SOL</button></div>
+      <div class="campos">
+        <label>Monto inicial (USDT)<input id="sim-monto" type="number" inputmode="decimal" min="10" step="10" value="1000"></label>
+        <label>Desde<select id="sim-desde"><option value="182">Hace 6 meses</option><option value="365" selected>Hace 1 año</option><option value="730">Hace 2 años</option><option value="1095">Hace 3 años</option><option value="2018">Enero 2018 (todo)</option></select></label>
+      </div>
+      <button class="pri" id="sim-btn">Simular</button>
+    </div>
+    <div id="sim-out"></div>
+  </section>
+
+  <section class="vista" id="v-prac" aria-label="Practicar">
+    <div class="card">
+      <h3>Mis operaciones simuladas</h3>
+      <p class="sub" style="margin:0 0 10px">Compra y vende tú al precio en vivo, sin dinero real, y compara tu resultado con lo que dice la V4.</p>
+      <div class="campos">
+        <label>Moneda<select id="p-mon"><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+        <label>Monto (USDT)<input id="p-monto" type="number" inputmode="decimal" min="1" step="10" value="100"></label>
+      </div>
+      <p class="sub" id="p-dice"></p>
+      <button class="verde" id="p-comprar">Comprar al precio actual</button>
+      <div id="p-resumen" class="kpis"></div>
+      <div id="p-abiertas"></div>
+      <details><summary>Operaciones cerradas</summary><div id="p-cerradas"></div><button class="rojo" id="p-borrar" style="margin-top:10px">Borrar mi historial</button></details>
+    </div>
+    <h2>Carteras automáticas de la V4</h2>
+    <p class="sub" style="margin-top:-4px">El propio sistema opera solo, en papel, desde el cierre del 8 dic 2026 con 3.000 USDT (1.000 por moneda).</p>
     <div class="grid" id="carteras"></div>
-    <h2>Operaciones en papel</h2>
-    <div class="card scroll"><table><thead><tr><th>Cierre</th><th>Operación</th><th class="n">USDT · precio</th></tr></thead><tbody id="ops"></tbody></table><p class="vacio" id="ops-vacio">Aún no hay operaciones: todas las monedas están fuera del mercado desde el inicio (cierre del 8 dic 2026).</p></div>
-    <h2>Diario</h2>
-    <div class="card scroll"><table><thead><tr><th>Cierre</th><th class="n">V4</th><th class="n">Conservadora</th></tr></thead><tbody id="diario"></tbody></table></div>
-    <p class="pie">Dos carteras de 3.000 USDT (1.000 por moneda) desde el cierre del 8 dic 2026, con 0,15 % de costo por lado y la misma banda de rebalanceo del 2 % que el diario en papel del sistema. El valor "ahora" marca las posiciones abiertas al precio en vivo.</p>
+    <details class="card" style="margin-top:14px"><summary>Operaciones y diario de las carteras automáticas</summary>
+      <div class="scroll"><table><thead><tr><th>Cierre</th><th>Operación</th><th class="n">USDT · precio</th></tr></thead><tbody id="ops"></tbody></table></div>
+      <p class="vacio" id="ops-vacio">Aún no hay operaciones: desde el inicio las tres monedas están en ESPERAR.</p>
+      <div class="scroll"><table><thead><tr><th>Cierre</th><th class="n">V4</th><th class="n">Conservadora</th></tr></thead><tbody id="diario"></tbody></table></div>
+    </details>
   </section>
 
   <section class="vista" id="v-alertas" aria-label="Alertas">
     <div class="grid">
       <div class="card">
-        <h2 style="margin-top:0">Notificaciones</h2>
+        <h3>Notificaciones</h3>
         <p class="sub" id="permiso">Revisando permiso…</p>
         <div class="fila"><button class="pri" id="activar">Activar notificaciones</button><button id="probar">Probar</button></div>
-        <label class="sw"><input type="checkbox" id="opt-cierre" checked> Avisar cuando cambie la señal al cierre diario</label>
-        <label class="sw"><input type="checkbox" id="opt-prov"> Avisar durante el día si una moneda cambiaría de reglas al cierre</label>
-        <p class="sub">Con la app abierta o en segundo plano reciente, el aviso llega al momento. Con la app cerrada, Android (Chrome) revisa la señal unas veces al día si la app está instalada; iPhone no permite esa revisión sin servidor, así que ahí abre la app después de las 7:00 p. m.</p>
+        <label class="sw"><input type="checkbox" id="opt-cierre" checked> Avisar cuando la V4 diga COMPRAR o VENDER al cierre</label>
+        <label class="sw"><input type="checkbox" id="opt-prov"> Avisar durante el día si una moneda está por dar señal</label>
+        <p class="sub">Con la app abierta el aviso llega al momento. Con la app cerrada, Android (Chrome) revisa unas veces al día si la app está instalada; en iPhone abre la app después de las 7:00 p. m.</p>
       </div>
       <div class="card">
-        <h2 style="margin-top:0">Instalar en el celular</h2>
-        <p><b>Android (Chrome):</b> menú ⋮ → <i>Instalar app</i> o <i>Agregar a la pantalla principal</i>.</p>
-        <p><b>iPhone (Safari):</b> botón Compartir → <i>Agregar a inicio</i>. Las notificaciones en iPhone funcionan solo con la app instalada así (iOS 16.4 o superior).</p>
+        <h3>Instalar en el celular</h3>
+        <p><b>Android (Chrome):</b> menú ⋮ → <i>Instalar app</i>.</p>
+        <p><b>iPhone (Safari):</b> Compartir → <i>Agregar a inicio</i>.</p>
         <button id="instalar" hidden>Instalar ahora</button>
       </div>
     </div>
     <h2>Historial de alertas</h2>
     <div class="card" id="historial"><p class="vacio">Sin alertas todavía.</p></div>
-    <p class="pie">Solo simulación: ninguna cuenta ni dinero real. Datos públicos de Binance. El sistema V4 pierde en años bajistas; esta app sirve para seguirlo en papel.</p>
+    <p class="pie">Solo simulación: ninguna cuenta ni dinero real. Datos públicos de Binance. Ningún sistema da entradas seguras; la V4 pierde en años bajistas y acierta menos de 1 de cada 3 entradas.</p>
   </section>
 </main>
 <nav aria-label="Secciones">
-  <button data-v="senales" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V14M9 20V10M14 20V6M19 20V3"/></svg>Señales</button>
-  <button data-v="carteras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M8 6V4h8v2"/></svg>Carteras</button>
+  <button data-v="hoy" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Hoy</button>
+  <button data-v="sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Simulador</button>
+  <button data-v="prac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M8 6V4h8v2"/></svg>Practicar</button>
   <button data-v="alertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alertas</button>
 </nav>
 <script src="v4.js"></script>
@@ -131,70 +183,202 @@ const $ = id => document.getElementById(id), MON = V4.MON;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nf = (x, d) => new Intl.NumberFormat("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 const px = (m, x) => nf(x, m === "BTC" ? 0 : 2);
-const pc = x => (x >= 0 ? "+" : "−") + nf(Math.abs(x) * 100, 2) + " %";
+const pc = (x, d = 1) => (x >= 0 ? "+" : "−") + nf(Math.abs(x) * 100, d) + " %";
 const fechaCorta = f => new Date(f + "T12:00:00Z").toLocaleDateString("es-CO", { day: "numeric", month: "short", timeZone: "UTC" });
+const fechaLarga = f => new Date(f + "T12:00:00Z").toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const hora = t => new Date(t).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
 const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
              set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const CORTO = { sma50: "Media 50 días", sma100: "Media 100 días", sma200: "Media 200 días", mom50: "Subió en 50 días", mom100: "Subió en 100 días", donchian: "Rompe techo 55 d" };
 
-let R = ls.get("v4_ultimo", null), vivo = {}, cambio24 = {}, reg = null, calculando = false, ultimoCalc = 0;
+let R = ls.get("v4_ultimo", null), vivo = {}, reg = null, calculando = false, ultimoCalc = 0;
+if (R && !(R.monedas && R.monedas.BTC && R.monedas.BTC.hist)) R = null;   // datos de la versión anterior
+let simMon = "BTC", simHecho = false;
 
 // ---------- pestañas ----------
+const VISTAS = ["hoy", "sim", "prac", "alertas"];
 function ir(v) {
+  if (!VISTAS.includes(v)) v = "hoy";
   document.querySelectorAll(".vista").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
   ls.set("v4_pestana", v); scrollTo(0, 0);
+  if (v === "sim" && !simHecho) simular();
+  redibujar();
 }
 document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => ir(b.dataset.v)));
-ir(ls.get("v4_pestana", "senales"));
 
-// ---------- dibujo ----------
-function spark(serie, color) {
-  const v = serie.map(x => x[1]), mn = Math.min(...v), mx = Math.max(...v), W = 300, H = 56;
-  const pts = v.map((y, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 4 - (y - mn) / (mx - mn || 1) * (H - 8)).toFixed(1)}`).join(" ");
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Cierres de los últimos 120 días"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
-}
-function distancia(m, r, nivel, on, precio) {
-  if (r.id === "donchian") {
-    const d = nivel.donchian;
-    return on ? `Sale bajo el piso ${px(m, d.piso)}${d.stop ? ` o el stop ${px(m, d.stop)}` : ""} (${pc(Math.max(d.piso, d.stop || 0) / precio - 1)})`
-              : `Entra si cierra sobre el techo ${px(m, d.techo)} (${pc(d.techo / precio - 1)})`;
+// ---------- gráfico (SVG a tamaño real) ----------
+const graficos = new Map();
+const ro = new ResizeObserver(es => es.forEach(e => dibujarFig(e.target)));
+function fig(el, datos) { graficos.set(el, datos); ro.observe(el); dibujarFig(el); }
+function redibujar() { graficos.forEach((_, el) => { if (!el.isConnected) graficos.delete(el); else dibujarFig(el); }); }
+function dibujarFig(el) {
+  const g = graficos.get(el); if (!g || !el.isConnected) return;
+  const W = el.clientWidth, H = el.clientHeight; if (!W) return;
+  const L = 4, T = 22, B = 22, n = g.fechas.length, todos = g.lineas.flatMap(l => l.v);
+  const mn = Math.min(...todos), mx = Math.max(...todos), X = i => L + i / Math.max(1, n - 1) * (W - L - 6), Y = v => T + (1 - (v - mn) / (mx - mn || 1)) * (H - T - B);
+  let s = "";
+  if (g.sombra) { let i = 0; while (i < n) { if (g.sombra[i]) { let j = i; while (j < n && g.sombra[j]) j++; s += `<rect x="${X(i)}" y="${T}" width="${Math.max(2, X(j - 1) - X(i))}" height="${H - T - B}" fill="var(--on)" opacity=".14"/>`; i = j; } else i++; } }
+  for (const l of g.lineas) s += `<polyline fill="none" stroke="${l.color}" stroke-width="${l.ancho || 2}" stroke-linejoin="round" points="${l.v.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}"/>`;
+  for (const m of g.marcas || []) {
+    const x = X(m.i), y = Y(g.lineas[0].v[m.i]);
+    s += m.tipo === "in" ? `<path d="M${x} ${y + 5}l-7 12h14z" fill="var(--on)" stroke="var(--card)" stroke-width="1.5"/>` : `<path d="M${x} ${y - 5}l-7 -12h14z" fill="var(--off)" stroke="var(--card)" stroke-width="1.5"/>`;
   }
-  const lv = nivel[r.id], que = r.id.startsWith("sma") ? "la media" : "el precio de referencia";
-  return `${on ? "Sale si cierra bajo" : "Entra si cierra sobre"} ${que} ${px(m, lv)} (${pc(lv / precio - 1)})`;
+  const f = v => g.fmt ? g.fmt(v) : nf(v, 0);
+  s += `<text x="${L}" y="11" font-size="11" fill="var(--mut)">máx ${esc(f(mx))}</text><text x="${W - 6}" y="11" font-size="11" fill="var(--mut)" text-anchor="end">mín ${esc(f(mn))}</text>`;
+  s += `<text x="${L}" y="${H - 5}" font-size="11" fill="var(--mut)">${esc(fechaCorta(g.fechas[0]))}</text><text x="${W - 6}" y="${H - 5}" font-size="11" fill="var(--mut)" text-anchor="end">${esc(fechaCorta(g.fechas[n - 1]))}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.titulo || "Gráfico")}">${s}</svg>`;
 }
-function pintarMonedas() {
+
+// ---------- veredicto ----------
+function veredicto(m) {
+  const x = R.monedas[m], n = Math.round(x.exp * 6);
+  const sube = x.reglas.filter(r => r.cambioHoy && r.on).length, baja = x.reglas.filter(r => r.cambioHoy && !r.on).length;
+  const pct = nf(n / 6 * 100, 0) + " %";
+  if (sube && !baja) return { t: n === sube ? "COMPRAR" : "COMPRAR MÁS", c: "buy", corto: `Subir a ${pct}`, porque: `Al cierre del ${fechaCorta(x.fecha)} se ${sube === 1 ? "activó 1 regla" : `activaron ${sube} reglas`} de tendencia. La V4 pone ${pct} de lo que asignes a ${m} (${n} de 6 partes).` };
+  if (baja && !sube) return { t: n === 0 ? "VENDER TODO" : "VENDER PARTE", c: "sell", corto: `Bajar a ${pct}`, porque: `Al cierre del ${fechaCorta(x.fecha)} se ${baja === 1 ? "apagó 1 regla" : `apagaron ${baja} reglas`}: la tendencia se debilita. La V4 baja a ${pct} de lo asignado a ${m}.` };
+  if (sube && baja) return { t: "AJUSTAR", c: "hold", corto: `Quedar en ${pct}`, porque: `Unas reglas se activaron y otras se apagaron al último cierre. La V4 queda con ${pct} de lo asignado a ${m}.` };
+  if (n > 0) return { t: "MANTENER", c: "hold", corto: `Tener ${pct}`, porque: `${m} sigue en tendencia alcista con ${n} de 6 reglas a favor. Quien sigue la V4 tiene ${pct} de lo asignado a ${m} y hoy no hace nada.` };
+  return { t: "ESPERAR", c: "wait", corto: "0 %, fuera", porque: `${m} está en tendencia bajista: cotiza bajo sus medias de 50, 100 y 200 días y más barato que hace 50 y 100 días. La V4 no compra mientras cae; espera a que el precio se recupere.` };
+}
+function niveles(m) {
+  const x = R.monedas[m], p = vivo[m] || (x.provisional && x.provisional.precio) || x.cierre, nv = (x.provisional && x.provisional.niveles) || x.niveles;
+  const ent = [], sal = [];
+  for (const r of x.reglas) {
+    if (r.id === "donchian") { const d = nv.donchian; if (r.on) sal.push({ v: Math.max(d.piso, d.stop || 0), r }); else ent.push({ v: d.techo, r }); }
+    else (r.on ? sal : ent).push({ v: nv[r.id], r });
+  }
+  ent.sort((a, b) => a.v - b.v); sal.sort((a, b) => b.v - a.v);
+  return { p, compra: ent[0], venta: sal[0] };
+}
+
+// ---------- HOY ----------
+function pintarHoy() {
   if (!R) return;
-  const pesoC = R.carteras.Conservadora.objetivoHoy;
-  $("monedas").innerHTML = MON.map(m => {
-    const x = R.monedas[m], p = vivo[m] || x.provisional?.precio || x.cierre, d = p / x.cierre - 1, n = Math.round(x.exp * 6);
-    const pv = x.provisional, np = pv ? Math.round(pv.exp * 6) : n, niv = pv?.niveles || x.niveles;
-    const luces = x.reglas.map(r => `<div class="luz ${r.on ? "on" : ""} ${pv && !!pv.reglas[r.id] !== r.on ? "cambia" : ""}" title="${esc(r.nombre)}"></div>`).join("");
-    const filas = x.reglas.map(r => `<div class="reg"><span class="chip ${r.on ? "on" : "off"}">${r.on ? "Comprada" : "Fuera"}</span><span>${esc(r.nombre)}</span><span class="sub">desde ${fechaCorta(r.desde)}</span><span class="d">${distancia(m, r, niv, r.on, p)}</span></div>`).join("");
-    return `<article class="card" id="c-${m}">
-      <div class="fila"><h2 class="mon" style="margin:0">${m}</h2><span class="sub">cierre ${fechaCorta(x.fecha)}: ${px(m, x.cierre)}</span></div>
-      <div class="fila"><span class="big" id="p-${m}">${px(m, p)}</span><span class="${d >= 0 ? "up" : "dn"}" id="d-${m}">${pc(d)} hoy</span>${cambio24[m] != null ? `<span class="sub">${pc(cambio24[m])} 24 h</span>` : ""}</div>
-      <div class="luces" aria-label="${n} de 6 reglas compradas">${luces}</div>
-      <div class="exp"><span>Reglas <b>${n}/6</b></span><span>V4 <b>${nf(x.exp / 3 * 100, 0)} %</b></span><span>Conserv. <b>${nf(pesoC[m] * 100, 0)} %</b></span></div>
-      <div class="sub">% de la cartera total de 3.000 USDT</div>
-      ${pv ? `<div class="prov ${np !== n ? "dif" : ""}">Si el día cerrara ahora: <b>${np}/6</b> reglas ${np > n ? "→ la V4 compraría" : np < n ? "→ la V4 vendería" : "(sin cambio)"}</div>` : ""}
-      <div class="spark">${spark(x.serie, x.exp > 0 ? "var(--on)" : "var(--mut)")}</div>
-      <details><summary>Las 6 reglas y sus niveles</summary>${filas}</details>
+  const grupos = {}; MON.forEach(m => { const t = veredicto(m).t; (grupos[t] = grupos[t] || []).push(m); });
+  const lista = ms => ms.length > 1 ? ms.slice(0, -1).join(", ") + " y " + ms[ms.length - 1] : ms[0];
+  $("titular").textContent = "Hoy: " + Object.entries(grupos).map(([t, ms]) => `${t} en ${lista(ms)}`).join(" · ");
+  $("resumen").textContent = `Señal del cierre del ${fechaCorta(R.monedas.BTC.fecha)}, vigente hasta las 7:00 p. m. Actualizado: ${hora(R.generado)}`;
+  const box = $("monedas");
+  box.innerHTML = MON.map(m => {
+    const x = R.monedas[m], v = veredicto(m), nv = niveles(m), p = nv.p, d = p / x.cierre - 1, n = Math.round(x.exp * 6), pv = x.provisional, np = pv ? Math.round(pv.exp * 6) : n;
+    const h = x.hist, cerr = h.episodios.filter(e => !e.abierta), gan = cerr.filter(e => e.ret > 0).length;
+    const ult = x.ultimoEpi[x.ultimoEpi.length - 1];
+    const ultTxt = !ult ? "" : ult.abierta ? `Operación en curso: entró el ${fechaLarga(ult.entrada)} a ${px(m, ult.pe)} y va ${pc(ult.ret)}.`
+      : `Última operación completa: compró el ${fechaLarga(ult.entrada)} a ${px(m, ult.pe)} y salió el ${fechaLarga(ult.salida)} a ${px(m, ult.ps)}: <b class="${ult.ret > 0 ? "up" : "dn"}">${pc(ult.ret)}</b>.`;
+    return `<article class="card">
+      <div class="fila"><h3 style="font-size:30px;margin:0">${m}</h3><span class="big" id="p-${m}">${px(m, p)}</span><span class="${d >= 0 ? "up" : "dn"}" id="d-${m}">${pc(d, 2)} hoy</span></div>
+      <div class="verd ${v.c}"><b>${v.t}</b><span>${v.corto} de lo asignado a ${m}</span></div>
+      <p class="porque">${v.porque}</p>
+      ${nv.compra ? `<div class="nivel"><span class="ic up">▲</span><span>${n === 0 ? "Primera compra" : "Siguiente compra"} si cierra sobre <b>${px(m, nv.compra.v)}</b></span><span class="sub">${pc(nv.compra.v / p - 1)} desde el precio actual · regla "${CORTO[nv.compra.r.id]}"</span></div>` : ""}
+      ${nv.venta ? `<div class="nivel"><span class="ic dn">▼</span><span>${n === 6 ? "Primera venta" : "Siguiente venta"} si cierra bajo <b>${px(m, nv.venta.v)}</b></span><span class="sub">${pc(nv.venta.v / p - 1)} desde el precio actual · regla "${CORTO[nv.venta.r.id]}"</span></div>` : ""}
+      ${pv && np !== n ? `<div class="prov">⚠ Si el día cerrara ahora quedaría en <b>${np}/6 reglas</b>: a las 7:00 p. m. sería señal de <b>${np > n ? "COMPRA" : "VENTA"}</b>.</div>` : ""}
+      <div class="reglas" aria-label="Las 6 reglas">${x.reglas.map(r => `<div class="rg ${r.on ? "on" : ""} ${pv && !!pv.reglas[r.id] !== r.on ? "cambia" : ""}"><i></i>${CORTO[r.id]}</div>`).join("")}</div>
+      <div class="sub">Verde = esa regla dice comprar. ${n} de 6 a favor.</div>
+      <div class="fig" data-m="${m}"></div>
+      <div class="ley"><span><i style="background:var(--on);opacity:.4"></i>Comprado</span><span class="up">▲ entrada</span><span class="dn">▼ salida</span></div>
+      <p class="histo">Último año: ${cerr.length} ${cerr.length === 1 ? "operación completa" : "operaciones completas"}, ${gan} ${gan === 1 ? "ganó" : "ganaron"}. Siguiendo la V4, 1.000 USDT terminaron en <b>${nf(h.final, 0)}</b>; comprando y manteniendo, en <b>${nf(h.hold, 0)}</b>.</p>
+      ${ultTxt ? `<p class="histo">${ultTxt}</p>` : ""}
+      <button style="width:100%" data-practica="${m}">Practicar con ${m}</button>
     </article>`;
   }).join("");
-  const tot = MON.reduce((s, m) => s + R.monedas[m].exp / 3, 0);
-  $("resumen").textContent = `Señal al cierre del ${fechaCorta(R.monedas.BTC.fecha)}: la V4 tiene ${nf(tot * 100, 0)} % de la cartera comprada. Actualizado: ${hora(R.generado)}`;
+  box.querySelectorAll(".fig").forEach(el => {
+    const mm = el.dataset.m, h = R.monedas[mm].hist, idx = {}; h.curva.forEach((c, i) => { idx[c[0]] = i; });
+    const pesos = {}; for (const mk of h.marcas) pesos[mk.fecha] = mk.a;
+    let cur = 0; const w = h.curva.map(c => { if (c[0] in pesos) cur = pesos[c[0]]; return cur > 0; });
+    const marcas = []; for (const e of h.episodios) { if (idx[e.entrada] != null) marcas.push({ i: idx[e.entrada], tipo: "in" }); if (e.salida && idx[e.salida] != null) marcas.push({ i: idx[e.salida], tipo: "out" }); }
+    fig(el, { fechas: h.curva.map(c => c[0]), lineas: [{ v: h.curva.map(c => c[1]), color: "var(--ink)", ancho: 1.6 }], sombra: w, marcas, titulo: `Precio de ${mm} en el último año con entradas y salidas de la V4`, fmt: v => px(mm, v) });
+  });
+  box.querySelectorAll("[data-practica]").forEach(b => b.addEventListener("click", () => { $("p-mon").value = b.dataset.practica; ir("prac"); pintarPractica(); }));
+  redibujar();
 }
+
+// ---------- SIMULADOR ----------
+document.querySelectorAll("#sim-mon button").forEach(b => b.addEventListener("click", () => {
+  simMon = b.dataset.m; document.querySelectorAll("#sim-mon button").forEach(x => x.setAttribute("aria-pressed", x === b)); simular();
+}));
+$("sim-btn").addEventListener("click", simular);
+$("sim-desde").addEventListener("change", simular);
+async function simular() {
+  simHecho = true;
+  const m = simMon, monto = Math.max(10, +$("sim-monto").value || 1000), per = $("sim-desde").value, out = $("sim-out");
+  ls.set("v4_sim", { m, monto, per });
+  out.innerHTML = `<p class="sub" style="padding:12px 0">Descargando la historia diaria de ${m} desde 2017…</p>`;
+  try {
+    const d = await V4.velasLargas(m + "USDT");
+    const desde = per === "2018" ? "2018-01-01" : new Date(Date.now() - per * 864e5).toISOString().slice(0, 10);
+    const s = V4.simularMoneda(d, desde, monto), r = s.final / monto - 1, rh = s.hold / monto - 1;
+    const ab = s.episodios.find(e => e.abierta), veces = s.promPer ? Math.abs(s.promGan / s.promPer) : 0;
+    out.innerHTML = `<div class="card" style="margin-top:14px">
+      <h3>${nf(monto, 0)} USDT en ${m} desde el ${fechaLarga(s.curva[0][0])}</h3>
+      <div class="kpis">
+        <div class="kpi"><small>Siguiendo la V4</small><b class="${r >= 0 ? "up" : "dn"}">${nf(s.final, 0)}</b><small>${pc(r)}</small></div>
+        <div class="kpi"><small>Comprar y mantener</small><b class="${rh >= 0 ? "up" : "dn"}">${nf(s.hold, 0)}</b><small>${pc(rh)}</small></div>
+        <div class="kpi"><small>Peor caída V4</small><b>${pc(s.dd, 0)}</b><small>mantener: ${pc(s.ddHold, 0)}</small></div>
+        <div class="kpi"><small>Acierto</small><b>${nf(s.acierto * 100, 0)} %</b><small>${s.nGan} de ${s.nCerr} operaciones</small></div>
+      </div>
+      <div class="fig" id="sim-fig"></div>
+      <div class="ley"><span><i style="background:var(--on)"></i>Siguiendo la V4</span><span><i style="background:var(--mut)"></i>Comprar y mantener</span></div>
+      <div class="honesto"><b>¿Hay entradas casi seguras?</b> No. En este periodo la V4 hizo ${s.nCerr} operaciones completas en ${m} y solo ${s.nGan} terminaron ganando (${nf(s.acierto * 100, 0)} %).
+        ${s.nGan ? `Aun así puede ganar porque cuando falla pierde poco (en promedio ${pc(s.promPer)}) y cuando acierta gana mucho más (en promedio ${pc(s.promGan)}, unas ${nf(veces, 0)} veces lo que pierde).` : "En este periodo ninguna ganó: la tendencia nunca se sostuvo."} Seguirla exige aceptar muchas pérdidas pequeñas seguidas sin abandonar. Comisiones pagadas: ${nf(s.costos, 0)} USDT.</div>
+      ${s.mejor ? `<p class="histo">Mejor operación: entró el ${fechaLarga(s.mejor.entrada)} a ${px(m, s.mejor.pe)} y salió el ${fechaLarga(s.mejor.salida)} a ${px(m, s.mejor.ps)}: <b class="up">${pc(s.mejor.ret)}</b>.</p>` : ""}
+      ${ab ? `<p class="histo">Operación abierta: desde el ${fechaLarga(ab.entrada)}, va ${pc(ab.ret)}.</p>` : ""}
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Entradas y salidas de la V4</h3>
+      <p class="sub" style="margin:0">Una operación va desde que la primera regla compra hasta que todas venden. El resultado incluye cuánto había comprado en cada momento y las comisiones.</p>
+      <div class="scroll"><table><thead><tr><th>Entrada</th><th>Salida</th><th class="n">Resultado</th></tr></thead><tbody>
+      ${s.episodios.slice().reverse().map(e => `<tr><td>${fechaLarga(e.entrada)}<br><span class="sub">${px(m, e.pe)}</span></td><td>${e.salida ? `${fechaLarga(e.salida)}<br><span class="sub">${px(m, e.ps)}</span>` : "<b>Abierta</b>"}</td><td class="n ${e.ret > 0 ? "up" : "dn"}"><b>${pc(e.ret)}</b><br><span class="sub">hasta ${e.max}/6</span></td></tr>`).join("") || `<tr><td colspan="3" class="vacio">Sin operaciones en este periodo.</td></tr>`}
+      </tbody></table></div></div>`;
+    const paso = Math.max(1, Math.floor(s.curva.length / 400)), cv = s.curva.filter((_, i) => i % paso === 0 || i === s.curva.length - 1);
+    fig($("sim-fig"), { fechas: cv.map(c => c[0]), lineas: [{ v: cv.map(c => c[1]), color: "var(--on)", ancho: 2.2 }, { v: cv.map(c => c[2]), color: "var(--mut)", ancho: 1.4 }], titulo: "Valor de la cuenta siguiendo la V4 frente a comprar y mantener" });
+  } catch (e) { out.innerHTML = `<p class="sub" style="padding:12px 0">No pude descargar la historia (${esc(e.message)}). Revisa la conexión e intenta de nuevo.</p>`; }
+}
+{ const s = ls.get("v4_sim", null); if (s && MON.includes(s.m)) { simMon = s.m; $("sim-monto").value = s.monto; $("sim-desde").value = s.per; document.querySelectorAll("#sim-mon button").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === s.m)); } }
+
+// ---------- PRACTICAR ----------
+const COSTO = V4.COSTO_LADO;
+let misOps = ls.get("v4_mis_ops", []), borrarArmado = false;
+const precioDe = m => vivo[m] || (R && R.monedas[m] && ((R.monedas[m].provisional && R.monedas[m].provisional.precio) || R.monedas[m].cierre));
+const valorOp = o => { const p = o.salida ? o.ps : precioDe(o.m); return p ? o.monto * (1 - COSTO) * (p / o.pe) * (1 - COSTO) : o.monto; };
+function pintarPractica() {
+  const m = $("p-mon").value;
+  if (R) { const v = veredicto(m); $("p-dice").innerHTML = `Precio actual de ${m}: <b>${px(m, precioDe(m))}</b>. La V4 hoy dice <b>${v.t}</b> (${v.corto}).`; }
+  const abiertas = misOps.filter(o => !o.salida), cerradas = misOps.filter(o => o.salida);
+  const resAb = abiertas.reduce((s, o) => s + valorOp(o) - o.monto, 0), resCe = cerradas.reduce((s, o) => s + valorOp(o) - o.monto, 0);
+  const ganCe = cerradas.filter(o => valorOp(o) > o.monto).length, conV4 = cerradas.filter(o => /COMPRAR|MANTENER/.test(o.v4)).length;
+  const usd = x => `${x >= 0 ? "+" : "−"}${nf(Math.abs(x), 2)}`;
+  $("p-resumen").innerHTML = misOps.length ? `<div class="kpi"><small>Abiertas</small><b class="${resAb >= 0 ? "up" : "dn"}">${usd(resAb)}</b><small>USDT ahora</small></div>
+    <div class="kpi"><small>Cerradas</small><b class="${resCe >= 0 ? "up" : "dn"}">${usd(resCe)}</b><small>${ganCe} de ${cerradas.length} ganaron</small></div>
+    <div class="kpi"><small>A favor de la V4</small><b>${conV4}/${cerradas.length}</b><small>de tus cerradas</small></div>` : "";
+  $("p-abiertas").innerHTML = abiertas.length ? abiertas.map(o => { const v = valorOp(o), r = v / o.monto - 1; return `<div class="pos"><div><b>${o.m}</b> · ${nf(o.monto, 2)} USDT a ${px(o.m, o.pe)}<br><span class="sub">${new Date(o.t).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · la V4 decía ${esc(o.v4)}</span></div><div style="text-align:right"><b class="${r >= 0 ? "up" : "dn"}">${pc(r, 2)}</b><br><span class="sub">${nf(v, 2)} USDT</span></div><button class="rojo" data-vender="${esc(o.id)}" style="grid-column:1/3">Vender ${o.m} al precio actual</button></div>`; }).join("")
+    : `<p class="vacio">No tienes posiciones abiertas.</p>`;
+  $("p-cerradas").innerHTML = cerradas.length ? `<table><tbody>${cerradas.slice().reverse().map(o => { const r = valorOp(o) / o.monto - 1; return `<tr><td><b>${o.m}</b> ${nf(o.monto, 0)} USDT<br><span class="sub">${px(o.m, o.pe)} → ${px(o.m, o.ps)} · V4: ${esc(o.v4)}</span></td><td class="n ${r >= 0 ? "up" : "dn"}"><b>${pc(r, 2)}</b></td></tr>`; }).join("")}</tbody></table>` : `<p class="vacio">Todavía no has cerrado operaciones.</p>`;
+  document.querySelectorAll("[data-vender]").forEach(b => b.addEventListener("click", () => {
+    const o = misOps.find(x => x.id === b.dataset.vender), p = o && precioDe(o.m); if (!p) return;
+    Object.assign(o, { salida: Date.now(), ps: p }); ls.set("v4_mis_ops", misOps); pintarPractica();
+  }));
+}
+$("p-mon").addEventListener("change", pintarPractica);
+$("p-comprar").addEventListener("click", () => {
+  const m = $("p-mon").value, monto = +$("p-monto").value, p = precioDe(m);
+  if (!(monto > 0) || !p) return;
+  misOps.push({ id: String(Date.now()), m, monto, pe: p, t: Date.now(), v4: R ? veredicto(m).t : "?" });
+  ls.set("v4_mis_ops", misOps); pintarPractica();
+});
+$("p-borrar").addEventListener("click", () => {
+  if (!borrarArmado) { borrarArmado = true; $("p-borrar").textContent = "Toca otra vez para borrar las cerradas"; setTimeout(() => { borrarArmado = false; $("p-borrar").textContent = "Borrar mi historial"; }, 4000); return; }
+  misOps = misOps.filter(o => !o.salida); ls.set("v4_mis_ops", misOps); borrarArmado = false; $("p-borrar").textContent = "Borrar mi historial"; pintarPractica();
+});
 function pintarCarteras() {
   if (!R) return;
+  const cols = { BTC: "#f7931a", ETH: "#627eea", SOL: "#14b8a6" };
   $("carteras").innerHTML = ["V4", "Conservadora"].map(k => {
     const c = R.carteras[k], g = c.valorVivo / V4.CAPITAL - 1, exp = MON.reduce((s, m) => s + c.pesos[m], 0);
-    const cols = { BTC: "#f7931a", ETH: "#627eea", SOL: "#14b8a6" };
-    return `<article class="card"><div class="fila"><h2 style="margin:0">${k === "V4" ? "V4" : "Conservadora"}</h2><span class="sub">${k === "V4" ? "6 reglas, peso igual" : "tamaño por volatilidad + filtro BTC"}</span></div>
-      <div class="fila" style="margin-top:8px"><span class="big">${nf(c.valorVivo, 2)}</span><span class="sub">USDT ahora</span><span class="${g >= 0 ? "up" : "dn"}">${pc(g)}</span></div>
-      <p class="sub" style="margin:4px 0 10px">Al último cierre: ${nf(c.capital, 2)} USDT · invertido ${nf(exp * 100, 0)} %</p>
+    return `<article class="card"><div class="fila"><h3 style="margin:0">${k}</h3><span class="sub">${k === "V4" ? "las 6 reglas, peso igual" : "menos riesgo: tamaño por volatilidad y filtro BTC"}</span></div>
+      <div class="fila" style="margin-top:8px"><span class="big">${nf(c.valorVivo, 2)}</span><span class="sub">USDT</span><span class="${g >= 0 ? "up" : "dn"}">${pc(g, 2)}</span></div>
+      <p class="sub" style="margin:4px 0 10px">Invertido ${nf(exp * 100, 0)} %, el resto en efectivo.</p>
       <div class="meter" aria-label="Distribución">${MON.map(m => `<i style="width:${c.pesos[m] * 100}%;background:${cols[m]}"></i>`).join("")}</div>
-      <div class="exp lista">${MON.map(m => `<span><span class="dot" style="background:${cols[m]}"></span>${m} ${nf(c.pesos[m] * 100, 1)} %</span>`).join("")}<span><span class="dot"></span>Efectivo ${nf((1 - exp) * 100, 1)} %</span></div></article>`;
+      <div class="ley" style="margin-top:6px">${MON.map(m => `<span><i style="background:${cols[m]}"></i>${m} ${nf(c.pesos[m] * 100, 1)} %</span>`).join("")}<span><i style="background:var(--line)"></i>Efectivo ${nf((1 - exp) * 100, 1)} %</span></div></article>`;
   }).join("");
   const ops = ["V4", "Conservadora"].flatMap(k => R.carteras[k].ops.map(o => ({ ...o, k }))).sort((a, b) => b.fecha.localeCompare(a.fecha));
   $("ops").innerHTML = ops.map(o => `<tr><td style="white-space:nowrap">${fechaCorta(o.fecha)}</td><td><span class="${o.op === "COMPRA" ? "up" : "dn"}">${o.op === "COMPRA" ? "Compra" : "Venta"} ${o.moneda}</span><br><span class="sub">${o.k} · ${nf(o.antes * 100, 1)} → ${nf(o.despues * 100, 1)} %</span></td><td class="n">${nf(o.monto, 0)}<br><span class="sub">a ${px(o.moneda, o.precio)}</span></td></tr>`).join("");
@@ -202,12 +386,12 @@ function pintarCarteras() {
   const dv = R.carteras.V4.diario, dc = R.carteras.Conservadora.diario;
   $("diario").innerHTML = dv.map((d, i) => `<tr><td>${fechaCorta(d.fecha)}</td><td class="n">${nf(d.capital, 2)}</td><td class="n">${nf(dc[i].capital, 2)}</td></tr>`).reverse().join("");
 }
-function pintarHistorial(log) {
-  $("historial").innerHTML = log.length ? log.map(a => `<div class="reg" style="grid-template-columns:1fr"><b>${esc(a.titulo)}</b><span class="sub">${new Date(a.t).toLocaleString("es-CO", { timeZone: "America/Bogota" })}</span><span>${esc(a.cuerpo)}</span></div>`).join("") : `<p class="vacio">Sin alertas todavía.</p>`;
-}
-function pintar() { pintarMonedas(); pintarCarteras(); }
+function pintar() { pintarHoy(); pintarCarteras(); pintarPractica(); }
 
 // ---------- alertas ----------
+function pintarHistorial(log) {
+  $("historial").innerHTML = log.length ? log.map(a => `<div class="reg"><b>${esc(a.titulo)}</b><br><span class="sub">${new Date(a.t).toLocaleString("es-CO", { timeZone: "America/Bogota" })}</span><br>${esc(a.cuerpo)}</div>`).join("") : `<p class="vacio">Sin alertas todavía.</p>`;
+}
 async function avisar(a) {
   $("aviso").textContent = a.titulo + ": " + a.cuerpo; $("aviso").classList.add("on");
   if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
@@ -223,7 +407,7 @@ function revisarProvisional() {
     const n = Math.round(x.exp * 6), np = Math.round(pv.exp * 6), clave = `${hoy}-${m}-${np}`;
     if (np !== n && !hecho[clave]) {
       hecho[clave] = 1;
-      avisar({ titulo: `${m}: ${np > n ? "posible compra" : "posible venta"} al cierre`, cuerpo: `Con el precio actual (${px(m, pv.precio)}) cerraría con ${np}/6 reglas; hoy tiene ${n}/6. Se confirma a las 7:00 p. m.`, tag: "prov-" + m });
+      avisar({ titulo: `${m}: posible ${np > n ? "COMPRA" : "VENTA"} hoy a las 7 p. m.`, cuerpo: `Con el precio actual (${px(m, pv.precio)}) cerraría con ${np}/6 reglas; ahora tiene ${n}/6. Se confirma al cierre.`, tag: "prov-" + m });
     }
   }
   ls.set("v4_prov_avisos", Object.fromEntries(Object.entries(hecho).filter(([k]) => k.startsWith(hoy))));
@@ -238,10 +422,10 @@ $("activar").addEventListener("click", async () => {
   permisoTexto();
   try { if (reg && "periodicSync" in reg) await reg.periodicSync.register("senales-v4", { minInterval: 4 * 3600 * 1000 }); } catch (e) {}
 });
-$("probar").addEventListener("click", () => avisar({ titulo: "Prueba de alerta", cuerpo: "Así se verá el aviso cuando cambie la señal V4.", tag: "prueba" }));
+$("probar").addEventListener("click", () => avisar({ titulo: "Prueba de alerta", cuerpo: "Así llegará el aviso cuando la V4 diga COMPRAR o VENDER.", tag: "prueba" }));
 for (const id of ["opt-cierre", "opt-prov"]) { $(id).checked = ls.get("v4_" + id, $(id).checked); $(id).addEventListener("change", e => ls.set("v4_" + id, e.target.checked)); }
 
-// ---------- datos ----------
+// ---------- datos en vivo ----------
 async function calcular() {
   if (calculando) return; calculando = true;
   try {
@@ -258,9 +442,9 @@ function socket(i = 0) {
   const ws = new WebSocket(`${hosts[i % 2]}?streams=${MON.map(m => m.toLowerCase() + "usdt@miniTicker").join("/")}`);
   ws.onopen = () => { $("dot").className = "dot ok"; $("conn").textContent = "En vivo"; };
   ws.onmessage = e => {
-    const d = JSON.parse(e.data).data, m = d.s.replace("USDT", ""); vivo[m] = +d.c; cambio24[m] = +d.c / +d.o - 1;
+    const d = JSON.parse(e.data).data, m = d.s.replace("USDT", ""); vivo[m] = +d.c;
     if (!R) return; const x = R.monedas[m], el = $("p-" + m);
-    if (el) { el.textContent = px(m, vivo[m]); const dd = vivo[m] / x.cierre - 1, de = $("d-" + m); de.textContent = pc(dd) + " hoy"; de.className = dd >= 0 ? "up" : "dn"; }
+    if (el) { el.textContent = px(m, vivo[m]); const dd = vivo[m] / x.cierre - 1, de = $("d-" + m); de.textContent = pc(dd, 2) + " hoy"; de.className = dd >= 0 ? "up" : "dn"; }
   };
   ws.onclose = () => { $("dot").className = "dot mal"; $("conn").textContent = "Reconectando…"; setTimeout(() => socket(i + 1), 3000); };
   ws.onerror = () => ws.close();
@@ -269,18 +453,19 @@ function reloj() {
   const now = new Date(), cierre = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1), falta = cierre - now;
   $("cuenta").textContent = `Cierre en ${Math.floor(falta / 3600000)} h ${Math.floor(falta % 3600000 / 60000)} min (7:00 p. m.)`;
   const ultimoCerrado = new Date(cierre - 86400000 - 1).toISOString().slice(0, 10);
-  if (R && ultimoCerrado > R.monedas.BTC.fecha && Date.now() - ultimoCalc > 60000) calcular();   // pasó el cierre: nueva señal
+  if (R && ultimoCerrado > R.monedas.BTC.fecha && Date.now() - ultimoCalc > 60000) calcular();
 }
 
 // ---------- arranque ----------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { reg = r; }).catch(() => {});
-let aviso = null;
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; $("instalar").hidden = false; });
-$("instalar").addEventListener("click", () => { if (aviso) { aviso.prompt(); aviso = null; $("instalar").hidden = true; } });
+let instalable = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalable = e; $("instalar").hidden = false; });
+$("instalar").addEventListener("click", () => { if (instalable) { instalable.prompt(); instalable = null; $("instalar").hidden = true; } });
 permisoTexto(); V4.leer("alertas").then(l => pintarHistorial(l || []));
-pintar(); calcular(); socket(); reloj();
+pintar(); ir(ls.get("v4_pestana", "hoy")); calcular(); socket(); reloj();
 setInterval(reloj, 20000);
-setInterval(() => calcular(), 60000);   // recalcula "si cerrara ahora" con el precio en vivo (velas en caché 10 min)
+setInterval(() => calcular(), 60000);
+setInterval(() => { if ($("v-prac").classList.contains("on")) pintarPractica(); }, 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) calcular(); });
 }
 </script>

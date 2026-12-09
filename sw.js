@@ -1,6 +1,6 @@
 /* Service worker: app sin conexión, revisión periódica de la señal y notificaciones. */
 importScripts("v4.js");
-const VERSION = "senales-v4-1";
+const VERSION = "senales-v4-2";
 const ARCHIVOS = ["./", "index.html", "v4.js", "manifest.webmanifest", "icono-192.png", "icono-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });

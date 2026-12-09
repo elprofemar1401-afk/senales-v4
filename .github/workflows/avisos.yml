@@ -1,0 +1,28 @@
+name: Avisos V4
+on:
+  schedule:
+    - cron: "7 0 * * *"      # 7:07 p. m. Bogotá: señal del cierre diario
+    - cron: "0 17 * * *"     # 12:00 m. Bogotá: aviso previo si algo podría cambiar
+    - cron: "0 22 * * *"     # 5:00 p. m. Bogotá: aviso previo si algo podría cambiar
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "cierre, previo o prueba"
+        default: "prueba"
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Enviar aviso
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          MODO="${{ github.event.inputs.modo }}"
+          if [ -z "$MODO" ]; then
+            if [ "${{ github.event.schedule }}" = "7 0 * * *" ]; then MODO=cierre; else MODO=previo; fi
+          fi
+          node notificar.cjs "$MODO"

@@ -17,7 +17,7 @@
         const r = await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=1d&limit=${limit}`, { cache: "no-store" });
         if (!r.ok) throw new Error(h + " " + r.status);
         const raw = await r.json();
-        const data = raw.map(k => ({ t: k[0], fecha: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], fin: k[6] }));
+        const data = raw.map(k => ({ t: k[0], fecha: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], fin: k[6] }));
         CACHE[sym] = { at: now, data }; return data;
       } catch (e) { err = e; }
     }
@@ -97,6 +97,8 @@
       // última entrada/salida completa en toda la historia disponible (≈ 1000 días)
       const todoH = simularMoneda(cerr, cerr[0].fecha);
       out.monedas[m].ultimoEpi = todoH.episodios.slice(-2);
+      const pl = simularPlan(cerr), pl1 = simularPlan(cerr, hace);
+      out.monedas[m].plan = { ...pl.hoy, ultimas: pl.ops.slice(-2), anio: { ops: pl1.ops, nCerr: pl1.nCerr, nGan: pl1.nGan, final: pl1.final, hold: pl1.hold } };
     }
     // pesos objetivo (papel_diario.pesos_por_dia)
     const fechas = Object.keys(S.BTC).filter(f => MON.every(m => !isNaN(S[m][f]))).sort();
@@ -150,7 +152,7 @@
         try { const r = await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=1d&limit=1000&startTime=${start}`); if (!r.ok) throw new Error(r.status); raw = await r.json(); break; } catch (e) { err = e; }
       }
       if (!raw) throw err;
-      out = out.concat(raw.map(k => ({ t: k[0], fecha: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], fin: k[6] })));
+      out = out.concat(raw.map(k => ({ t: k[0], fecha: new Date(k[0]).toISOString().slice(0, 10), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], fin: k[6] })));
       if (raw.length < 1000) break;
       start = raw[raw.length - 1][0] + 1;
     }
@@ -199,6 +201,68 @@
       sumGan: gan.reduce((s, o) => s + o.ret, 0), sumPer: per.reduce((s, o) => s + o.ret, 0) };
   }
 
+
+  /* ---------- PLAN POR OPERACIÓN (elegido por Marlon, réplica de plan_v4.py / laboratorio5_tecnico.simular) ----------
+     COMPRA: reglas pasan de <=3 a >=4 al cierre; entra en la apertura siguiente.
+     STOP: borde inferior de la zona de más volumen de 60 días bajo el cierre, -0,5 %; si no hay o queda sobre la entrada, entrada - 2 ATR;
+           siempre al menos 1 ATR bajo la entrada. VENTA: reglas <= 2 (en la apertura siguiente) o toca el stop. Sin take profit. */
+  function zonaVolumen(d, ventana = 60, bins = 24) {
+    const out = d.map(() => NaN);
+    for (let t = ventana; t < d.length; t++) {
+      let mn = Infinity, mx = -Infinity; const p = [], w = [];
+      for (let j = t - ventana + 1; j <= t; j++) { const tp = (d[j].h + d[j].l + d[j].c) / 3; p.push(tp); w.push(d[j].v || 0); mn = Math.min(mn, tp); mx = Math.max(mx, tp); }
+      if (mx === mn) { mn -= 0.5; mx += 0.5; }
+      const paso = (mx - mn) / bins, h = new Array(bins).fill(0);
+      p.forEach((x, k) => { let b = Math.floor((x - mn) / paso); if (b >= bins) b = bins - 1; h[b] += w[k]; });
+      let best = -1, bi = -1;
+      for (let b = 0; b < bins; b++) { const sup = mn + (b + 1) * paso; if (sup <= d[t].c && h[b] > best) { best = h[b]; bi = b; } }
+      if (bi >= 0) out[t] = mn + bi * paso;
+    }
+    return out;
+  }
+  function simularPlan(d, desde = null, capital = 1000) {
+    const { R } = reglas(d), n = d.length, a = atr(d), zv = zonaVolumen(d).map(x => x * 0.995);
+    const S = d.map((_, i) => media6(R, i));
+    let caja = capital, uds = 0, pend = false, ps = false, dentro = false, stop = 0, ent = 0, i0 = 0, pico = capital, dd = 0, hold = null;
+    const ops = [], curva = [];
+    for (let t = 0; t < n; t++) {
+      const activo = !desde || d[t].fecha >= desde;
+      if (pend && !dentro && isFinite(a[t - 1])) {
+        ent = d[t].o; let nivel = zv[t - 1];
+        if (!isFinite(nivel) || nivel >= ent) nivel = ent - 2 * a[t - 1];
+        stop = Math.min(nivel, ent - a[t - 1]);
+        uds = caja * (1 - COSTO_LADO) / ent; caja = 0; dentro = true; i0 = t;
+        ops.push({ entrada: d[t].fecha, pe: ent, stop, riesgo: (ent - stop) / ent, base: ent * (1 + COSTO_LADO) });
+      }
+      pend = false;
+      if (dentro) {
+        let px = null, mot = null;
+        if (ps) { px = d[t].o; mot = "señal de venta"; } else if (d[t].o <= stop) { px = d[t].o; mot = "stop"; } else if (d[t].l <= stop) { px = stop; mot = "stop"; }
+        ps = false;
+        if (px != null) { caja = uds * px * (1 - COSTO_LADO); uds = 0; dentro = false; Object.assign(ops[ops.length - 1], { salida: d[t].fecha, ps: px, motivo: mot, ret: px * (1 - COSTO_LADO) / ops[ops.length - 1].base - 1 }); }
+        else if (S[t] <= 2 / 6) ps = true;
+      }
+      const eq = caja + uds * d[t].c;
+      if (activo) { if (hold == null) hold = capital / d[t].c; pico = Math.max(pico, eq); dd = Math.min(dd, eq / pico - 1); curva.push([d[t].fecha, eq, hold * d[t].c * (1 - COSTO_LADO), d[t].c]); }
+      const compra = t > 0 && S[t] >= 4 / 6 && S[t - 1] <= 3 / 6 && activo;
+      if (!dentro && compra && t + 1 < n) pend = true;
+    }
+    const ult = n - 1, compraHoy = n > 1 && !dentro && S[ult] >= 4 / 6 && S[ult - 1] <= 3 / 6;
+    const ab = dentro ? ops[ops.length - 1] : null; if (ab) Object.assign(ab, { abierta: true, ret: d[ult].c / ab.base - 1 });
+    // stop si se comprara en la próxima apertura (aprox. con el cierre de hoy)
+    const p = d[ult].c; let st = isFinite(zv[ult]) && zv[ult] < p ? zv[ult] : p - 2 * a[ult]; st = Math.min(st, p - a[ult]);
+    const vis = ops.filter(o => !desde || o.entrada >= desde), cerr = vis.filter(o => !o.abierta), gan = cerr.filter(o => o.ret > 0), per = cerr.filter(o => o.ret <= 0);
+    let ph = 0, ddh = 0; for (const x of curva) { ph = Math.max(ph, x[2]); ddh = Math.min(ddh, x[2] / ph - 1); }
+    const prom = v => v.length ? v.reduce((s, o) => s + o.ret, 0) / v.length : 0;
+    return {
+      hoy: { senal: compraHoy ? "COMPRAR" : dentro && S[ult] <= 2 / 6 ? "VENDER" : dentro ? "MANTENER" : "ESPERAR", reglas: Math.round(S[ult] * 6),
+        enPosicion: dentro, entrada: ab, stopSiCompra: st, distStop: (p - st) / p, precio: p, fecha: d[ult].fecha },
+      ops: vis, curva, final: curva.length ? curva[curva.length - 1][1] : capital, hold: curva.length ? curva[curva.length - 1][2] : capital, dd, ddHold: ddh,
+      nCerr: cerr.length, nGan: gan.length, acierto: cerr.length ? gan.length / cerr.length : 0, promGan: prom(gan), promPer: prom(per),
+      mejor: cerr.reduce((m, o) => o.ret > (m ? m.ret : -1) ? o : m, null), peor: cerr.reduce((m, o) => o.ret < (m ? m.ret : 9) ? o : m, null)
+    };
+  }
+
   /* Huella de la señal cerrada: si cambia, hay alerta. */
   const huella = r => MON.map(m => `${m}:${Math.round(r.monedas[m].exp * 6)}`).join("|") + "|" +
     ["V4", "Conservadora"].map(k => MON.map(m => r.carteras[k].pesos[m].toFixed(4)).join(",")).join("|");
@@ -222,5 +286,5 @@
     return { titulo: "Cambió la señal V4 al cierre del " + r.monedas.BTC.fecha, cuerpo: [...partes, ...ops].join(" · ") || "Cambió la distribución de las carteras." };
   }
 
-  g.V4 = { velasLargas, simularMoneda, COSTO_LADO, leer, guardar, revisarCambio, MON, CAPITAL, INICIO, NOMBRES, CLAVES, calcular, reglas, velas, huella };
+  g.V4 = { simularPlan, zonaVolumen, velasLargas, simularMoneda, COSTO_LADO, leer, guardar, revisarCambio, MON, CAPITAL, INICIO, NOMBRES, CLAVES, calcular, reglas, velas, huella };
 })(typeof self !== "undefined" ? self : globalThis);

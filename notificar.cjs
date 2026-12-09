@@ -31,21 +31,24 @@ async function enviar(title, message, priority, tags) {
   const R = await V4.calcular();
   const cons = R.carteras.Conservadora.objetivoHoy;
   if (modo === "cierre") {
-    const lineas = [], acciones = [];
+    const CAP = +(process.env.CAPITAL || 3000), monto = CAP / 3, lineas = [], acciones = [];
     for (const m of V4.MON) {
-      const x = R.monedas[m], v = veredicto(x), n = Math.round(x.exp * 6), pc4 = nf(n / 6 * 100), pcc = nf(cons[m] * 3 * 100);
-      if (!["MANTENER", "ESPERAR"].includes(v)) acciones.push(`${v} ${m}`);
-      let l = `${m} ${px(m, x.cierre)} → ${v}\n   ${n}/6 reglas · V4 ${pc4} % · Conservadora ${pcc} % de lo asignado a ${m}`;
-      const pcmp = proxCompra(x); if (n < 6 && pcmp) l += `\n   Próxima compra si cierra sobre ${px(m, pcmp)} (${pc(pcmp / x.cierre - 1)})`;
+      const x = R.monedas[m], pl = x.plan, n = pl.reglas;
+      let l = `${m} ${px(m, x.cierre)} → ${pl.senal} (${n}/6 reglas)`;
+      if (pl.senal === "COMPRAR") { acciones.push("COMPRAR " + m);
+        l += `\n   Entrada: en la apertura (≈ ${px(m, x.cierre)})\n   Stop: ${px(m, pl.stopSiCompra)} (${pc(-pl.distStop)})\n   Monto: ${nf(monto)} USDT · riesgo ${nf(monto * pl.distStop)} USDT\n   Sin take profit: vender cuando las reglas bajen a 2 o menos`; }
+      else if (pl.senal === "VENDER") { acciones.push("VENDER " + m); l += `\n   Vender toda la posición en la apertura (entró el ${pl.entrada.entrada} a ${px(m, pl.entrada.pe)})`; }
+      else if (pl.senal === "MANTENER") l += `\n   Dentro desde ${pl.entrada.entrada} a ${px(m, pl.entrada.pe)} · stop ${px(m, pl.entrada.stop)} · va ${pc(pl.entrada.ret)}`;
+      else { const pcmp = proxCompra(x); if (n <= 3 && pcmp) l += `\n   Compra con 4 de 6 reglas (hoy ${n})`; }
       lineas.push(l);
     }
     const hay = acciones.length > 0;
-    await enviar(hay ? `SEÑAL V4: ${acciones.join(" · ")}` : `V4 cierre ${R.monedas.BTC.fecha}: sin cambios`,
-      lineas.join("\n") + "\n\nSolo simulación. Ejecuta, si quieres, antes de que avance mucho el precio.", hay ? 5 : 3, hay ? ["rotating_light"] : ["chart_with_upwards_trend"]);
+    await enviar(hay ? `SEÑAL: ${acciones.join(" · ")}` : `Cierre ${R.monedas.BTC.fecha}: sin operaciones`,
+      lineas.join("\n") + "\n\nSolo simulación. La entrada es en la apertura, justo después de las 7 p. m.", hay ? 5 : 3, hay ? ["rotating_light"] : ["chart_with_upwards_trend"]);
   } else {   // previo: solo avisa si con el precio actual alguna moneda cambiaría al cierre
-    const cambios = V4.MON.filter(m => R.monedas[m].provisional && Math.round(R.monedas[m].provisional.exp * 6) !== Math.round(R.monedas[m].exp * 6))
-      .map(m => { const x = R.monedas[m], a = Math.round(x.exp * 6), b = Math.round(x.provisional.exp * 6);
-        return `${m} a ${px(m, x.provisional.precio)}: cerraría con ${b}/6 reglas (hoy ${a}/6) → posible ${b > a ? "COMPRA" : "VENTA"}`; });
+    const cambios = V4.MON.map(m => { const x = R.monedas[m], pl = x.plan, a = pl.reglas, b = x.provisional ? Math.round(x.provisional.exp * 6) : a;
+        const tipo = !pl.enPosicion && a <= 3 && b >= 4 ? "COMPRA" : pl.enPosicion && a > 2 && b <= 2 ? "VENTA" : null;
+        return tipo && `${m} a ${px(m, x.provisional.precio)}: cerraría con ${b}/6 reglas (hoy ${a}/6) → posible ${tipo}`; }).filter(Boolean);
     if (cambios.length) await enviar("Posible señal V4 al cierre (7 p. m.)", cambios.join("\n") + "\n\nSe confirma solo al cierre diario.", 4, ["warning"]);
     else console.log("Sin cambios previstos");
   }

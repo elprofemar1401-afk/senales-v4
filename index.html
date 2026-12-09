@@ -46,6 +46,10 @@ h2{font-size:26px;margin:22px 0 10px}h3{font-size:21px;margin:0 0 6px}
 .verd.buy{background:var(--onBg);color:var(--on)}.verd.sell{background:var(--offBg);color:var(--off)}
 .verd.wait{background:var(--waitBg);color:var(--wait)}.verd.hold{background:var(--holdBg);color:var(--hold)}
 .porque{margin:0 0 10px;font-size:15px}
+.plan{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;font-size:14px}
+.plan>b{font-size:15px}
+.pg{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;margin:8px 0;align-items:baseline}
+.pg b{font-size:17px;white-space:nowrap}.pg span{color:var(--mut)}.pg span:nth-child(3n+1){color:var(--ink)}
 .nivel{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:10px 12px;border-radius:12px;background:var(--bg);margin-bottom:8px;font-size:14px;align-items:center}
 .nivel .ic{font-size:20px;line-height:1;grid-row:span 2}
 .nivel b{font-size:16px}
@@ -106,14 +110,15 @@ nav svg{width:22px;height:22px}
   <section class="vista on" id="v-hoy" aria-label="Qué hacer hoy">
     <h2 class="titular" id="titular">Cargando la señal…</h2>
     <p class="sub" id="resumen">Leyendo velas diarias de Binance.</p>
+    <label class="sub" style="display:flex;align-items:center;gap:10px;margin:0 0 12px;max-width:360px">Mi capital (USDT)<input id="capital" type="number" inputmode="decimal" min="30" step="100" style="flex:1"></label>
     <div class="grid" id="monedas"></div>
-    <p class="pie">La señal se decide al cierre diario de Binance (7:00 p. m. hora Bogotá) y vale hasta el siguiente cierre. "Si cerrara ahora" usa el precio en vivo y puede cambiar hasta esa hora. Los % son de lo que tú asignes a cada moneda.</p>
+    <p class="pie">El plan se decide al cierre diario de Binance (7:00 p. m. hora Bogotá) y se ejecuta en la apertura, justo después. "Si cerrara ahora" usa el precio en vivo y puede cambiar hasta esa hora. Monto por moneda: 1/3 de tu capital.</p>
   </section>
 
   <section class="vista" id="v-sim" aria-label="Simulador">
     <div class="card">
-      <h3>¿Cuánto habrías ganado siguiendo la V4?</h3>
-      <p class="sub" style="margin:0">Compra y vende exactamente cuando lo dijo el sistema, con 0,15 % de comisión por operación, y lo compara con comprar una vez y no hacer nada.</p>
+      <h3>¿Cuánto habrías ganado siguiendo el plan?</h3>
+      <p class="sub" style="margin:0">Sigue el plan elegido (compra con 4 de 6 reglas, stop bajo la zona de más volumen, venta con 2 de 6), con 0,15 % de comisión por operación, y lo compara con comprar una vez y no hacer nada.</p>
       <div class="seg" id="sim-mon" role="group" aria-label="Moneda" style="margin-top:12px"><button aria-pressed="true" data-m="BTC">BTC</button><button aria-pressed="false" data-m="ETH">ETH</button><button aria-pressed="false" data-m="SOL">SOL</button></div>
       <div class="campos">
         <label>Monto inicial (USDT)<input id="sim-monto" type="number" inputmode="decimal" min="10" step="10" value="1000"></label>
@@ -230,16 +235,15 @@ function dibujarFig(el) {
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.titulo || "Gráfico")}">${s}</svg>`;
 }
 
-// ---------- veredicto ----------
+// ---------- veredicto (plan por operación elegido) ----------
+const capital = () => Math.max(30, +ls.get("v4_capital", 3000) || 3000);
 function veredicto(m) {
-  const x = R.monedas[m], n = Math.round(x.exp * 6);
-  const sube = x.reglas.filter(r => r.cambioHoy && r.on).length, baja = x.reglas.filter(r => r.cambioHoy && !r.on).length;
-  const pct = nf(n / 6 * 100, 0) + " %";
-  if (sube && !baja) return { t: n === sube ? "COMPRAR" : "COMPRAR MÁS", c: "buy", corto: `Subir a ${pct}`, porque: `Al cierre del ${fechaCorta(x.fecha)} se ${sube === 1 ? "activó 1 regla" : `activaron ${sube} reglas`} de tendencia. La V4 pone ${pct} de lo que asignes a ${m} (${n} de 6 partes).` };
-  if (baja && !sube) return { t: n === 0 ? "VENDER TODO" : "VENDER PARTE", c: "sell", corto: `Bajar a ${pct}`, porque: `Al cierre del ${fechaCorta(x.fecha)} se ${baja === 1 ? "apagó 1 regla" : `apagaron ${baja} reglas`}: la tendencia se debilita. La V4 baja a ${pct} de lo asignado a ${m}.` };
-  if (sube && baja) return { t: "AJUSTAR", c: "hold", corto: `Quedar en ${pct}`, porque: `Unas reglas se activaron y otras se apagaron al último cierre. La V4 queda con ${pct} de lo asignado a ${m}.` };
-  if (n > 0) return { t: "MANTENER", c: "hold", corto: `Tener ${pct}`, porque: `${m} sigue en tendencia alcista con ${n} de 6 reglas a favor. Quien sigue la V4 tiene ${pct} de lo asignado a ${m} y hoy no hace nada.` };
-  return { t: "ESPERAR", c: "wait", corto: "0 %, fuera", porque: `${m} está en tendencia bajista: cotiza bajo sus medias de 50, 100 y 200 días y más barato que hace 50 y 100 días. La V4 no compra mientras cae; espera a que el precio se recupere.` };
+  const x = R.monedas[m], pl = x.plan, n = pl.reglas;
+  if (pl.senal === "COMPRAR") return { t: "COMPRAR", c: "buy", corto: "Entrar con 1/3 del capital", porque: `Al cierre del ${fechaCorta(x.fecha)} las reglas a favor pasaron a ${n} de 6: arranca una tendencia alcista. El plan compra en la apertura, justo después de las 7:00 p. m.` };
+  if (pl.senal === "VENDER") return { t: "VENDER", c: "sell", corto: "Salir de toda la posición", porque: `Las reglas a favor cayeron a ${n} de 6: la tendencia se acabó. El plan vende todo en la apertura, después de las 7:00 p. m.` };
+  if (pl.senal === "MANTENER") return { t: "MANTENER", c: "hold", corto: "Seguir dentro con el stop", porque: `El plan está comprado desde el ${fechaLarga(pl.entrada.entrada)} y la tendencia sigue (${n} de 6 reglas). No hay take profit: se queda mientras no toque el stop ni caigan las reglas a 2 o menos.` };
+  if (n >= 4) return { t: "ESPERAR", c: "wait", corto: "Sin entrada nueva", porque: `${m} está en tendencia (${n} de 6), pero la señal de compra ya pasó o el stop sacó la posición. El plan solo entra cuando las reglas pasan de 3 o menos a 4 o más; no persigue el precio.` };
+  return { t: "ESPERAR", c: "wait", corto: "Fuera del mercado", porque: n === 0 ? `${m} está en tendencia bajista: cotiza bajo sus medias de 50, 100 y 200 días y más barato que hace 50 y 100 días. El plan no compra mientras cae.` : `${m} todavía no confirma tendencia: solo ${n} de 6 reglas a favor. El plan compra cuando haya 4 o más.` };
 }
 function niveles(m) {
   const x = R.monedas[m], p = vivo[m] || (x.provisional && x.provisional.precio) || x.cierre, nv = (x.provisional && x.provisional.niveles) || x.niveles;
@@ -249,10 +253,29 @@ function niveles(m) {
     else (r.on ? sal : ent).push({ v: nv[r.id], r });
   }
   ent.sort((a, b) => a.v - b.v); sal.sort((a, b) => b.v - a.v);
-  return { p, compra: ent[0], venta: sal[0] };
+  const n = x.plan.reglas;
+  return { p, compra: n <= 3 ? ent[3 - n] : null, venta: n >= 3 ? sal[n - 3] : null };
 }
 
 // ---------- HOY ----------
+function cajaPlan(m) {
+  const x = R.monedas[m], pl = x.plan, cap = capital(), monto = cap / 3;
+  if (pl.enPosicion && pl.entrada) {
+    const e = pl.entrada, p = vivo[m] || pl.precio, r = p / e.base - 1;
+    return `<div class="plan"><b>Tu posición según el plan</b>
+      <div class="pg"><span>Entrada</span><b>${px(m, e.pe)}</b><span>${fechaLarga(e.entrada)}</span>
+      <span>Stop</span><b class="dn">${px(m, e.stop)}</b><span>${pc(e.stop / p - 1)} del precio</span>
+      <span>Resultado</span><b class="${r >= 0 ? "up" : "dn"}">${pc(r)}</b><span>${nf(monto * (1 + r), 0)} USDT de ${nf(monto, 0)}</span></div>
+      <span class="sub">Sin take profit. Sale si toca el stop o si las reglas bajan a 2 o menos.</span></div>`;
+  }
+  const st = pl.stopSiCompra, dist = pl.distStop;
+  return `<div class="plan"><b>${pl.senal === "COMPRAR" ? "Plan de compra de hoy" : "Plan cuando llegue la compra"}</b>
+    <div class="pg"><span>Entrada</span><b>≈ ${px(m, pl.precio)}</b><span>en la apertura tras la señal</span>
+    <span>Stop</span><b class="dn">${px(m, st)}</b><span>${pc(-dist)}, bajo la zona de más volumen</span>
+    <span>Monto</span><b>${nf(monto, 0)} USDT</b><span>1/3 de tu capital de ${nf(cap, 0)}</span>
+    <span>Riesgo</span><b>${nf(monto * dist, 0)} USDT</b><span>lo que pierdes si toca el stop</span></div>
+    <span class="sub">Sin take profit: vende cuando las reglas bajen a 2 o menos. El stop se recalcula el día de la compra.</span></div>`;
+}
 function pintarHoy() {
   if (!R) return;
   const grupos = {}; MON.forEach(m => { const t = veredicto(m).t; (grupos[t] = grupos[t] || []).push(m); });
@@ -261,33 +284,32 @@ function pintarHoy() {
   $("resumen").textContent = `Señal del cierre del ${fechaCorta(R.monedas.BTC.fecha)}, vigente hasta las 7:00 p. m. Actualizado: ${hora(R.generado)}`;
   const box = $("monedas");
   box.innerHTML = MON.map(m => {
-    const x = R.monedas[m], v = veredicto(m), nv = niveles(m), p = nv.p, d = p / x.cierre - 1, n = Math.round(x.exp * 6), pv = x.provisional, np = pv ? Math.round(pv.exp * 6) : n;
-    const h = x.hist, cerr = h.episodios.filter(e => !e.abierta), gan = cerr.filter(e => e.ret > 0).length;
-    const ult = x.ultimoEpi[x.ultimoEpi.length - 1];
-    const ultTxt = !ult ? "" : ult.abierta ? `Operación en curso: entró el ${fechaLarga(ult.entrada)} a ${px(m, ult.pe)} y va ${pc(ult.ret)}.`
-      : `Última operación completa: compró el ${fechaLarga(ult.entrada)} a ${px(m, ult.pe)} y salió el ${fechaLarga(ult.salida)} a ${px(m, ult.ps)}: <b class="${ult.ret > 0 ? "up" : "dn"}">${pc(ult.ret)}</b>.`;
+    const x = R.monedas[m], v = veredicto(m), nv = niveles(m), p = nv.p, d = p / x.cierre - 1, n = x.plan.reglas, pv = x.provisional, np = pv ? Math.round(pv.exp * 6) : n;
+    const an = x.plan.anio, ult = x.plan.ultimas[x.plan.ultimas.length - 1];
+    const ultTxt = !ult || ult.abierta ? "" : `Última operación: compró el ${fechaLarga(ult.entrada)} a ${px(m, ult.pe)} y vendió el ${fechaLarga(ult.salida)} a ${px(m, ult.ps)} por ${ult.motivo}: <b class="${ult.ret > 0 ? "up" : "dn"}">${pc(ult.ret)}</b>.`;
+    const avisoProv = pv && !x.plan.enPosicion && n <= 3 && np >= 4 ? "a las 7:00 p. m. sería señal de <b>COMPRA</b>" : pv && x.plan.enPosicion && np <= 2 && n > 2 ? "a las 7:00 p. m. sería señal de <b>VENTA</b>" : "";
     return `<article class="card">
       <div class="fila"><h3 style="font-size:30px;margin:0">${m}</h3><span class="big" id="p-${m}">${px(m, p)}</span><span class="${d >= 0 ? "up" : "dn"}" id="d-${m}">${pc(d, 2)} hoy</span></div>
-      <div class="verd ${v.c}"><b>${v.t}</b><span>${v.corto} de lo asignado a ${m}</span></div>
+      <div class="verd ${v.c}"><b>${v.t}</b><span>${v.corto}</span></div>
       <p class="porque">${v.porque}</p>
-      ${nv.compra ? `<div class="nivel"><span class="ic up">▲</span><span>${n === 0 ? "Primera compra" : "Siguiente compra"} si cierra sobre <b>${px(m, nv.compra.v)}</b></span><span class="sub">${pc(nv.compra.v / p - 1)} desde el precio actual · regla "${CORTO[nv.compra.r.id]}"</span></div>` : ""}
-      ${nv.venta ? `<div class="nivel"><span class="ic dn">▼</span><span>${n === 6 ? "Primera venta" : "Siguiente venta"} si cierra bajo <b>${px(m, nv.venta.v)}</b></span><span class="sub">${pc(nv.venta.v / p - 1)} desde el precio actual · regla "${CORTO[nv.venta.r.id]}"</span></div>` : ""}
-      ${pv && np !== n ? `<div class="prov">⚠ Si el día cerrara ahora quedaría en <b>${np}/6 reglas</b>: a las 7:00 p. m. sería señal de <b>${np > n ? "COMPRA" : "VENTA"}</b>.</div>` : ""}
+      ${avisoProv ? `<div class="prov">⚠ Si el día cerrara ahora quedaría en <b>${np}/6 reglas</b>: ${avisoProv}.</div>` : ""}
+      ${cajaPlan(m)}
+      ${nv.compra && !x.plan.enPosicion ? `<div class="nivel"><span class="ic up">▲</span><span>Compra cuando haya 4 de 6 reglas: hace falta un cierre sobre <b>${px(m, nv.compra.v)}</b></span><span class="sub">${pc(nv.compra.v / p - 1)} desde el precio actual</span></div>` : ""}
+      ${nv.venta && x.plan.enPosicion ? `<div class="nivel"><span class="ic dn">▼</span><span>Venta por señal si cierra bajo <b>${px(m, nv.venta.v)}</b> (quedarían 2 de 6)</span><span class="sub">${pc(nv.venta.v / p - 1)} desde el precio actual</span></div>` : ""}
       <div class="reglas" aria-label="Las 6 reglas">${x.reglas.map(r => `<div class="rg ${r.on ? "on" : ""} ${pv && !!pv.reglas[r.id] !== r.on ? "cambia" : ""}"><i></i>${CORTO[r.id]}</div>`).join("")}</div>
-      <div class="sub">Verde = esa regla dice comprar. ${n} de 6 a favor.</div>
+      <div class="sub">Verde = esa regla dice comprar. ${n} de 6 a favor. Compra con 4 o más; vende con 2 o menos.</div>
       <div class="fig" data-m="${m}"></div>
-      <div class="ley"><span><i style="background:var(--on);opacity:.4"></i>Comprado</span><span class="up">▲ entrada</span><span class="dn">▼ salida</span></div>
-      <p class="histo">Último año: ${cerr.length} ${cerr.length === 1 ? "operación completa" : "operaciones completas"}, ${gan} ${gan === 1 ? "ganó" : "ganaron"}. Siguiendo la V4, 1.000 USDT terminaron en <b>${nf(h.final, 0)}</b>; comprando y manteniendo, en <b>${nf(h.hold, 0)}</b>.</p>
+      <div class="ley"><span><i style="background:var(--on);opacity:.4"></i>Comprado</span><span class="up">▲ compra</span><span class="dn">▼ venta</span></div>
+      <p class="histo">Último año con este plan: ${an.nCerr} ${an.nCerr === 1 ? "operación cerrada" : "operaciones cerradas"}, ${an.nGan} ${an.nGan === 1 ? "ganó" : "ganaron"}. 1.000 USDT terminaron en <b>${nf(an.final, 0)}</b>; comprando y manteniendo, en <b>${nf(an.hold, 0)}</b>.</p>
       ${ultTxt ? `<p class="histo">${ultTxt}</p>` : ""}
       <button style="width:100%" data-practica="${m}">Practicar con ${m}</button>
     </article>`;
   }).join("");
   box.querySelectorAll(".fig").forEach(el => {
-    const mm = el.dataset.m, h = R.monedas[mm].hist, idx = {}; h.curva.forEach((c, i) => { idx[c[0]] = i; });
-    const pesos = {}; for (const mk of h.marcas) pesos[mk.fecha] = mk.a;
-    let cur = 0; const w = h.curva.map(c => { if (c[0] in pesos) cur = pesos[c[0]]; return cur > 0; });
-    const marcas = []; for (const e of h.episodios) { if (idx[e.entrada] != null) marcas.push({ i: idx[e.entrada], tipo: "in" }); if (e.salida && idx[e.salida] != null) marcas.push({ i: idx[e.salida], tipo: "out" }); }
-    fig(el, { fechas: h.curva.map(c => c[0]), lineas: [{ v: h.curva.map(c => c[1]), color: "var(--ink)", ancho: 1.6 }], sombra: w, marcas, titulo: `Precio de ${mm} en el último año con entradas y salidas de la V4`, fmt: v => px(mm, v) });
+    const mm = el.dataset.m, h = R.monedas[mm].hist, ops = R.monedas[mm].plan.anio.ops, idx = {}; h.curva.forEach((c, i) => { idx[c[0]] = i; });
+    const dentro = h.curva.map(c => ops.some(o => c[0] >= o.entrada && (!o.salida || c[0] < o.salida)));
+    const marcas = []; for (const o of ops) { if (idx[o.entrada] != null) marcas.push({ i: idx[o.entrada], tipo: "in" }); if (o.salida && idx[o.salida] != null) marcas.push({ i: idx[o.salida], tipo: "out" }); }
+    fig(el, { fechas: h.curva.map(c => c[0]), lineas: [{ v: h.curva.map(c => c[1]), color: "var(--ink)", ancho: 1.6 }], sombra: dentro, marcas, titulo: `Precio de ${mm} en el último año con las compras y ventas del plan`, fmt: v => px(mm, v) });
   });
   box.querySelectorAll("[data-practica]").forEach(b => b.addEventListener("click", () => { $("p-mon").value = b.dataset.practica; ir("prac"); pintarPractica(); }));
   redibujar();
@@ -307,30 +329,30 @@ async function simular() {
   try {
     const d = await V4.velasLargas(m + "USDT");
     const desde = per === "2018" ? "2018-01-01" : new Date(Date.now() - per * 864e5).toISOString().slice(0, 10);
-    const s = V4.simularMoneda(d, desde, monto), r = s.final / monto - 1, rh = s.hold / monto - 1;
-    const ab = s.episodios.find(e => e.abierta), veces = s.promPer ? Math.abs(s.promGan / s.promPer) : 0;
+    const s = V4.simularPlan(d, desde, monto), r = s.final / monto - 1, rh = s.hold / monto - 1;
+    const ab = s.ops.find(e => e.abierta), veces = s.promPer ? Math.abs(s.promGan / s.promPer) : 0;
     out.innerHTML = `<div class="card" style="margin-top:14px">
       <h3>${nf(monto, 0)} USDT en ${m} desde el ${fechaLarga(s.curva[0][0])}</h3>
       <div class="kpis">
-        <div class="kpi"><small>Siguiendo la V4</small><b class="${r >= 0 ? "up" : "dn"}">${nf(s.final, 0)}</b><small>${pc(r)}</small></div>
+        <div class="kpi"><small>Siguiendo el plan</small><b class="${r >= 0 ? "up" : "dn"}">${nf(s.final, 0)}</b><small>${pc(r)}</small></div>
         <div class="kpi"><small>Comprar y mantener</small><b class="${rh >= 0 ? "up" : "dn"}">${nf(s.hold, 0)}</b><small>${pc(rh)}</small></div>
-        <div class="kpi"><small>Peor caída V4</small><b>${pc(s.dd, 0)}</b><small>mantener: ${pc(s.ddHold, 0)}</small></div>
+        <div class="kpi"><small>Peor caída del plan</small><b>${pc(s.dd, 0)}</b><small>mantener: ${pc(s.ddHold, 0)}</small></div>
         <div class="kpi"><small>Acierto</small><b>${nf(s.acierto * 100, 0)} %</b><small>${s.nGan} de ${s.nCerr} operaciones</small></div>
       </div>
       <div class="fig" id="sim-fig"></div>
-      <div class="ley"><span><i style="background:var(--on)"></i>Siguiendo la V4</span><span><i style="background:var(--mut)"></i>Comprar y mantener</span></div>
-      <div class="honesto"><b>¿Hay entradas casi seguras?</b> No. En este periodo la V4 hizo ${s.nCerr} operaciones completas en ${m} y solo ${s.nGan} terminaron ganando (${nf(s.acierto * 100, 0)} %).
-        ${s.nGan ? `Aun así puede ganar porque cuando falla pierde poco (en promedio ${pc(s.promPer)}) y cuando acierta gana mucho más (en promedio ${pc(s.promGan)}, unas ${nf(veces, 0)} veces lo que pierde).` : "En este periodo ninguna ganó: la tendencia nunca se sostuvo."} Seguirla exige aceptar muchas pérdidas pequeñas seguidas sin abandonar. Comisiones pagadas: ${nf(s.costos, 0)} USDT.</div>
-      ${s.mejor ? `<p class="histo">Mejor operación: entró el ${fechaLarga(s.mejor.entrada)} a ${px(m, s.mejor.pe)} y salió el ${fechaLarga(s.mejor.salida)} a ${px(m, s.mejor.ps)}: <b class="up">${pc(s.mejor.ret)}</b>.</p>` : ""}
-      ${ab ? `<p class="histo">Operación abierta: desde el ${fechaLarga(ab.entrada)}, va ${pc(ab.ret)}.</p>` : ""}
+      <div class="ley"><span><i style="background:var(--on)"></i>Siguiendo el plan</span><span><i style="background:var(--mut)"></i>Comprar y mantener</span></div>
+      <div class="honesto"><b>¿Hay entradas casi seguras?</b> No. En este periodo el plan hizo ${s.nCerr} operaciones en ${m} y ${s.nGan} terminaron ganando (${nf(s.acierto * 100, 0)} %).
+        ${s.nGan ? `Puede ganar porque el stop corta las pérdidas (en promedio ${pc(s.promPer)}) y sin take profit deja correr las ganadoras (en promedio ${pc(s.promGan)}, unas ${nf(veces, 1)} veces lo que pierde).` : "En este periodo ninguna ganó: la tendencia nunca se sostuvo."} Seguirlo exige aceptar varias pérdidas seguidas sin abandonar.</div>
+      ${s.mejor ? `<p class="histo">Mejor operación: compró el ${fechaLarga(s.mejor.entrada)} a ${px(m, s.mejor.pe)} y vendió el ${fechaLarga(s.mejor.salida)} a ${px(m, s.mejor.ps)}: <b class="up">${pc(s.mejor.ret)}</b>.</p>` : ""}
+      ${ab ? `<p class="histo">Operación abierta: desde el ${fechaLarga(ab.entrada)} a ${px(m, ab.pe)}, stop ${px(m, ab.stop)}, va ${pc(ab.ret)}.</p>` : ""}
     </div>
-    <div class="card" style="margin-top:14px"><h3>Entradas y salidas de la V4</h3>
-      <p class="sub" style="margin:0">Una operación va desde que la primera regla compra hasta que todas venden. El resultado incluye cuánto había comprado en cada momento y las comisiones.</p>
-      <div class="scroll"><table><thead><tr><th>Entrada</th><th>Salida</th><th class="n">Resultado</th></tr></thead><tbody>
-      ${s.episodios.slice().reverse().map(e => `<tr><td>${fechaLarga(e.entrada)}<br><span class="sub">${px(m, e.pe)}</span></td><td>${e.salida ? `${fechaLarga(e.salida)}<br><span class="sub">${px(m, e.ps)}</span>` : "<b>Abierta</b>"}</td><td class="n ${e.ret > 0 ? "up" : "dn"}"><b>${pc(e.ret)}</b><br><span class="sub">hasta ${e.max}/6</span></td></tr>`).join("") || `<tr><td colspan="3" class="vacio">Sin operaciones en este periodo.</td></tr>`}
+    <div class="card" style="margin-top:14px"><h3>Compras y ventas del plan</h3>
+      <p class="sub" style="margin:0">Cada fila es una operación completa con el 100 % del monto, con comisiones incluidas.</p>
+      <div class="scroll"><table><thead><tr><th>Compra</th><th>Venta</th><th class="n">Resultado</th></tr></thead><tbody>
+      ${s.ops.slice().reverse().map(e => `<tr><td>${fechaLarga(e.entrada)}<br><span class="sub">${px(m, e.pe)} · stop ${px(m, e.stop)}</span></td><td>${e.salida ? `${fechaLarga(e.salida)}<br><span class="sub">${px(m, e.ps)} · ${e.motivo}</span>` : "<b>Abierta</b>"}</td><td class="n ${e.ret > 0 ? "up" : "dn"}"><b>${pc(e.ret)}</b></td></tr>`).join("") || `<tr><td colspan="3" class="vacio">Sin operaciones en este periodo.</td></tr>`}
       </tbody></table></div></div>`;
     const paso = Math.max(1, Math.floor(s.curva.length / 400)), cv = s.curva.filter((_, i) => i % paso === 0 || i === s.curva.length - 1);
-    fig($("sim-fig"), { fechas: cv.map(c => c[0]), lineas: [{ v: cv.map(c => c[1]), color: "var(--on)", ancho: 2.2 }, { v: cv.map(c => c[2]), color: "var(--mut)", ancho: 1.4 }], titulo: "Valor de la cuenta siguiendo la V4 frente a comprar y mantener" });
+    fig($("sim-fig"), { fechas: cv.map(c => c[0]), lineas: [{ v: cv.map(c => c[1]), color: "var(--on)", ancho: 2.2 }, { v: cv.map(c => c[2]), color: "var(--mut)", ancho: 1.4 }], titulo: "Valor de la cuenta siguiendo el plan frente a comprar y mantener" });
   } catch (e) { out.innerHTML = `<p class="sub" style="padding:12px 0">No pude descargar la historia (${esc(e.message)}). Revisa la conexión e intenta de nuevo.</p>`; }
 }
 { const s = ls.get("v4_sim", null); if (s && MON.includes(s.m)) { simMon = s.m; $("sim-monto").value = s.monto; $("sim-desde").value = s.per; document.querySelectorAll("#sim-mon button").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === s.m)); } }
@@ -424,6 +446,9 @@ $("activar").addEventListener("click", async () => {
 });
 $("probar").addEventListener("click", () => avisar({ titulo: "Prueba de alerta", cuerpo: "Así llegará el aviso cuando la V4 diga COMPRAR o VENDER.", tag: "prueba" }));
 for (const id of ["opt-cierre", "opt-prov"]) { $(id).checked = ls.get("v4_" + id, $(id).checked); $(id).addEventListener("change", e => ls.set("v4_" + id, e.target.checked)); }
+
+$("capital").value = capital();
+$("capital").addEventListener("change", e => { ls.set("v4_capital", Math.max(30, +e.target.value || 3000)); pintarHoy(); });
 
 // ---------- datos en vivo ----------
 async function calcular() {

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Señales V4</title>
+<meta name="description" content="Precios en vivo de BTC, ETH y SOL, señal diaria del sistema V4 y carteras en papel. Solo simulación.">
+<meta name="theme-color" content="#121417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Señales V4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: instrumento de trabajo, sobrio y exacto; se lee de un vistazo en el celular.
+   IDEA: un tablero de seis luces por moneda, como el panel de una cabina.
+   PICTURE: cada moneda es una tarjeta con precio grande y sus 6 reglas encendidas o apagadas.
+   COLOUR and TYPE: negro tinta, verde señal para "comprado", bermellón para "fuera"; Sofia Sans Condensed + Instrument Sans.
+   LAYOUT: una columna, barra de pestañas abajo al alcance del pulgar; en pantallas anchas, tarjetas en rejilla. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#0e1013);--card:light-dark(#fff,#171a1f);--ink:light-dark(#111316,#eef0f2);--mut:light-dark(#5d6670,#9aa3ad);--line:light-dark(#e2e3df,#262a31);--on:#00a862;--onBg:light-dark(#e3f6ec,#0f2a1e);--off:#ff4a1c;--offBg:light-dark(#fdebe5,#2c1510);--warn:light-dark(#a86400,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,.big{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+header h1{font-size:26px;flex:1;white-space:nowrap}
+.estado{font-size:13px;color:var(--mut);text-align:right;line-height:1.3}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--on)}.dot.mal{background:var(--off)}
+main{padding:14px max(4vw,16px);max-width:1240px;margin:0 auto}
+.vista{display:none}.vista.on{display:block}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.fila{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mon{font-size:30px}.big{font-size:clamp(34px,10vw,44px);white-space:nowrap}
+.sub{color:var(--mut);font-size:14px}
+.up{color:var(--on)}.dn{color:var(--off)}
+.luces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0 6px}
+.luz{height:30px;border-radius:8px;background:var(--offBg);border:2px solid var(--off)}
+.luz.on{background:var(--on);border-color:var(--on)}
+.luz.cambia{outline:2px dashed var(--warn);outline-offset:2px}
+.exp{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:4px 10px;font-size:15px;margin-top:6px}.exp.lista{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:flex-start}
+.exp b{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-size:22px}
+.prov{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
+.prov.dif{background:light-dark(#fff4e0,#2c2310);color:var(--ink)}
+details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px}
+.reg{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.chip{font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.chip.on{background:var(--onBg);color:var(--on)}.chip.off{background:var(--offBg);color:var(--off)}
+.reg .d{grid-column:2/4;color:var(--mut);font-size:13px}
+.spark{height:56px;margin-top:10px}.spark svg{width:100%;height:100%;display:block}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+h2{font-size:24px;margin:22px 0 10px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+label.sw{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px}
+label.sw input{width:22px;height:22px;accent-color:var(--on)}
+.aviso{display:none;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:var(--warn);color:#111;font-weight:600}
+.aviso.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;min-height:60px;color:var(--mut);font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button[aria-current=true]{color:var(--ink)}
+nav svg{width:22px;height:22px}
+.vacio{color:var(--mut);font-size:15px;padding:8px 0}
+.pie{color:var(--mut);font-size:13px;margin-top:24px}
+@media(prefers-reduced-motion:no-preference){.flash{animation:fl .8s}@keyframes fl{from{background:light-dark(#fff4e0,#2c2310)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Señales V4</h1>
+  <div class="estado"><div><span class="dot" id="dot"></span><span id="conn">Conectando…</span></div><div id="cuenta">Cierre diario 7:00 p. m.</div></div>
+</header>
+<main>
+  <div class="aviso" id="aviso" role="status"></div>
+
+  <section class="vista on" id="v-senales" aria-label="Señales">
+    <p class="sub" id="resumen">Cargando velas diarias de Binance…</p>
+    <div class="grid" id="monedas"></div>
+    <p class="pie">Cada luz es una de las 6 reglas de tendencia; verde = comprada. La V4 pone en cada moneda (reglas compradas ÷ 6) de su tercio del capital. La señal oficial es la del cierre diario (7:00 p. m. hora Bogotá); "si cerrara ahora" usa el precio en vivo y puede cambiar hasta el cierre.</p>
+  </section>
+
+  <section class="vista" id="v-carteras" aria-label="Carteras en papel">
+    <div class="grid" id="carteras"></div>
+    <h2>Operaciones en papel</h2>
+    <div class="card scroll"><table><thead><tr><th>Cierre</th><th>Operación</th><th class="n">USDT · precio</th></tr></thead><tbody id="ops"></tbody></table><p class="vacio" id="ops-vacio">Aún no hay operaciones: todas las monedas están fuera del mercado desde el inicio (cierre del 8 dic 2026).</p></div>
+    <h2>Diario</h2>
+    <div class="card scroll"><table><thead><tr><th>Cierre</th><th class="n">V4</th><th class="n">Conservadora</th></tr></thead><tbody id="diario"></tbody></table></div>
+    <p class="pie">Dos carteras de 3.000 USDT (1.000 por moneda) desde el cierre del 8 dic 2026, con 0,15 % de costo por lado y la misma banda de rebalanceo del 2 % que el diario en papel del sistema. El valor "ahora" marca las posiciones abiertas al precio en vivo.</p>
+  </section>
+
+  <section class="vista" id="v-alertas" aria-label="Alertas">
+    <div class="grid">
+      <div class="card">
+        <h2 style="margin-top:0">Notificaciones</h2>
+        <p class="sub" id="permiso">Revisando permiso…</p>
+        <div class="fila"><button class="pri" id="activar">Activar notificaciones</button><button id="probar">Probar</button></div>
+        <label class="sw"><input type="checkbox" id="opt-cierre" checked> Avisar cuando cambie la señal al cierre diario</label>
+        <label class="sw"><input type="checkbox" id="opt-prov"> Avisar durante el día si una moneda cambiaría de reglas al cierre</label>
+        <p class="sub">Con la app abierta o en segundo plano reciente, el aviso llega al momento. Con la app cerrada, Android (Chrome) revisa la señal unas veces al día si la app está instalada; iPhone no permite esa revisión sin servidor, así que ahí abre la app después de las 7:00 p. m.</p>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">Instalar en el celular</h2>
+        <p><b>Android (Chrome):</b> menú ⋮ → <i>Instalar app</i> o <i>Agregar a la pantalla principal</i>.</p>
+        <p><b>iPhone (Safari):</b> botón Compartir → <i>Agregar a inicio</i>. Las notificaciones en iPhone funcionan solo con la app instalada así (iOS 16.4 o superior).</p>
+        <button id="instalar" hidden>Instalar ahora</button>
+      </div>
+    </div>
+    <h2>Historial de alertas</h2>
+    <div class="card" id="historial"><p class="vacio">Sin alertas todavía.</p></div>
+    <p class="pie">Solo simulación: ninguna cuenta ni dinero real. Datos públicos de Binance. El sistema V4 pierde en años bajistas; esta app sirve para seguirlo en papel.</p>
+  </section>
+</main>
+<nav aria-label="Secciones">
+  <button data-v="senales" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V14M9 20V10M14 20V6M19 20V3"/></svg>Señales</button>
+  <button data-v="carteras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M8 6V4h8v2"/></svg>Carteras</button>
+  <button data-v="alertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>Alertas</button>
+</nav>
+<script src="v4.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), MON = V4.MON;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (x, d) => new Intl.NumberFormat("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+const px = (m, x) => nf(x, m === "BTC" ? 0 : 2);
+const pc = x => (x >= 0 ? "+" : "−") + nf(Math.abs(x) * 100, 2) + " %";
+const fechaCorta = f => new Date(f + "T12:00:00Z").toLocaleDateString("es-CO", { day: "numeric", month: "short", timeZone: "UTC" });
+const hora = t => new Date(t).toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+let R = ls.get("v4_ultimo", null), vivo = {}, cambio24 = {}, reg = null, calculando = false, ultimoCalc = 0;
+
+// ---------- pestañas ----------
+function ir(v) {
+  document.querySelectorAll(".vista").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.v === v));
+  ls.set("v4_pestana", v); scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => ir(b.dataset.v)));
+ir(ls.get("v4_pestana", "senales"));
+
+// ---------- dibujo ----------
+function spark(serie, color) {
+  const v = serie.map(x => x[1]), mn = Math.min(...v), mx = Math.max(...v), W = 300, H = 56;
+  const pts = v.map((y, i) => `${(i / (v.length - 1) * W).toFixed(1)},${(H - 4 - (y - mn) / (mx - mn || 1) * (H - 8)).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Cierres de los últimos 120 días"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function distancia(m, r, nivel, on, precio) {
+  if (r.id === "donchian") {
+    const d = nivel.donchian;
+    return on ? `Sale bajo el piso ${px(m, d.piso)}${d.stop ? ` o el stop ${px(m, d.stop)}` : ""} (${pc(Math.max(d.piso, d.stop || 0) / precio - 1)})`
+              : `Entra si cierra sobre el techo ${px(m, d.techo)} (${pc(d.techo / precio - 1)})`;
+  }
+  const lv = nivel[r.id], que = r.id.startsWith("sma") ? "la media" : "el precio de referencia";
+  return `${on ? "Sale si cierra bajo" : "Entra si cierra sobre"} ${que} ${px(m, lv)} (${pc(lv / precio - 1)})`;
+}
+function pintarMonedas() {
+  if (!R) return;
+  const pesoC = R.carteras.Conservadora.objetivoHoy;
+  $("monedas").innerHTML = MON.map(m => {
+    const x = R.monedas[m], p = vivo[m] || x.provisional?.precio || x.cierre, d = p / x.cierre - 1, n = Math.round(x.exp * 6);
+    const pv = x.provisional, np = pv ? Math.round(pv.exp * 6) : n, niv = pv?.niveles || x.niveles;
+    const luces = x.reglas.map(r => `<div class="luz ${r.on ? "on" : ""} ${pv && !!pv.reglas[r.id] !== r.on ? "cambia" : ""}" title="${esc(r.nombre)}"></div>`).join("");
+    const filas = x.reglas.map(r => `<div class="reg"><span class="chip ${r.on ? "on" : "off"}">${r.on ? "Comprada" : "Fuera"}</span><span>${esc(r.nombre)}</span><span class="sub">desde ${fechaCorta(r.desde)}</span><span class="d">${distancia(m, r, niv, r.on, p)}</span></div>`).join("");
+    return `<article class="card" id="c-${m}">
+      <div class="fila"><h2 class="mon" style="margin:0">${m}</h2><span class="sub">cierre ${fechaCorta(x.fecha)}: ${px(m, x.cierre)}</span></div>
+      <div class="fila"><span class="big" id="p-${m}">${px(m, p)}</span><span class="${d >= 0 ? "up" : "dn"}" id="d-${m}">${pc(d)} hoy</span>${cambio24[m] != null ? `<span class="sub">${pc(cambio24[m])} 24 h</span>` : ""}</div>
+      <div class="luces" aria-label="${n} de 6 reglas compradas">${luces}</div>
+      <div class="exp"><span>Reglas <b>${n}/6</b></span><span>V4 <b>${nf(x.exp / 3 * 100, 0)} %</b></span><span>Conserv. <b>${nf(pesoC[m] * 100, 0)} %</b></span></div>
+      <div class="sub">% de la cartera total de 3.000 USDT</div>
+      ${pv ? `<div class="prov ${np !== n ? "dif" : ""}">Si el día cerrara ahora: <b>${np}/6</b> reglas ${np > n ? "→ la V4 compraría" : np < n ? "→ la V4 vendería" : "(sin cambio)"}</div>` : ""}
+      <div class="spark">${spark(x.serie, x.exp > 0 ? "var(--on)" : "var(--mut)")}</div>
+      <details><summary>Las 6 reglas y sus niveles</summary>${filas}</details>
+    </article>`;
+  }).join("");
+  const tot = MON.reduce((s, m) => s + R.monedas[m].exp / 3, 0);
+  $("resumen").textContent = `Señal al cierre del ${fechaCorta(R.monedas.BTC.fecha)}: la V4 tiene ${nf(tot * 100, 0)} % de la cartera comprada. Actualizado: ${hora(R.generado)}`;
+}
+function pintarCarteras() {
+  if (!R) return;
+  $("carteras").innerHTML = ["V4", "Conservadora"].map(k => {
+    const c = R.carteras[k], g = c.valorVivo / V4.CAPITAL - 1, exp = MON.reduce((s, m) => s + c.pesos[m], 0);
+    const cols = { BTC: "#f7931a", ETH: "#627eea", SOL: "#14b8a6" };
+    return `<article class="card"><div class="fila"><h2 style="margin:0">${k === "V4" ? "V4" : "Conservadora"}</h2><span class="sub">${k === "V4" ? "6 reglas, peso igual" : "tamaño por volatilidad + filtro BTC"}</span></div>
+      <div class="fila" style="margin-top:8px"><span class="big">${nf(c.valorVivo, 2)}</span><span class="sub">USDT ahora</span><span class="${g >= 0 ? "up" : "dn"}">${pc(g)}</span></div>
+      <p class="sub" style="margin:4px 0 10px">Al último cierre: ${nf(c.capital, 2)} USDT · invertido ${nf(exp * 100, 0)} %</p>
+      <div class="meter" aria-label="Distribución">${MON.map(m => `<i style="width:${c.pesos[m] * 100}%;background:${cols[m]}"></i>`).join("")}</div>
+      <div class="exp lista">${MON.map(m => `<span><span class="dot" style="background:${cols[m]}"></span>${m} ${nf(c.pesos[m] * 100, 1)} %</span>`).join("")}<span><span class="dot"></span>Efectivo ${nf((1 - exp) * 100, 1)} %</span></div></article>`;
+  }).join("");
+  const ops = ["V4", "Conservadora"].flatMap(k => R.carteras[k].ops.map(o => ({ ...o, k }))).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  $("ops").innerHTML = ops.map(o => `<tr><td style="white-space:nowrap">${fechaCorta(o.fecha)}</td><td><span class="${o.op === "COMPRA" ? "up" : "dn"}">${o.op === "COMPRA" ? "Compra" : "Venta"} ${o.moneda}</span><br><span class="sub">${o.k} · ${nf(o.antes * 100, 1)} → ${nf(o.despues * 100, 1)} %</span></td><td class="n">${nf(o.monto, 0)}<br><span class="sub">a ${px(o.moneda, o.precio)}</span></td></tr>`).join("");
+  $("ops-vacio").hidden = ops.length > 0;
+  const dv = R.carteras.V4.diario, dc = R.carteras.Conservadora.diario;
+  $("diario").innerHTML = dv.map((d, i) => `<tr><td>${fechaCorta(d.fecha)}</td><td class="n">${nf(d.capital, 2)}</td><td class="n">${nf(dc[i].capital, 2)}</td></tr>`).reverse().join("");
+}
+function pintarHistorial(log) {
+  $("historial").innerHTML = log.length ? log.map(a => `<div class="reg" style="grid-template-columns:1fr"><b>${esc(a.titulo)}</b><span class="sub">${new Date(a.t).toLocaleString("es-CO", { timeZone: "America/Bogota" })}</span><span>${esc(a.cuerpo)}</span></div>`).join("") : `<p class="vacio">Sin alertas todavía.</p>`;
+}
+function pintar() { pintarMonedas(); pintarCarteras(); }
+
+// ---------- alertas ----------
+async function avisar(a) {
+  $("aviso").textContent = a.titulo + ": " + a.cuerpo; $("aviso").classList.add("on");
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  const log = (await V4.leer("alertas")) || []; log.unshift({ t: Date.now(), ...a }); await V4.guardar("alertas", log.slice(0, 50)); pintarHistorial(log);
+  try { if (Notification.permission === "granted" && reg) await reg.showNotification(a.titulo, { body: a.cuerpo, icon: "icono-192.png", badge: "icono-192.png", tag: a.tag || "v4" }); } catch (e) {}
+}
+$("aviso").addEventListener("click", () => $("aviso").classList.remove("on"));
+function revisarProvisional() {
+  if (!R || !$("opt-prov").checked) return;
+  const hecho = ls.get("v4_prov_avisos", {}), hoy = new Date().toISOString().slice(0, 10);
+  for (const m of MON) {
+    const x = R.monedas[m], pv = x.provisional; if (!pv) continue;
+    const n = Math.round(x.exp * 6), np = Math.round(pv.exp * 6), clave = `${hoy}-${m}-${np}`;
+    if (np !== n && !hecho[clave]) {
+      hecho[clave] = 1;
+      avisar({ titulo: `${m}: ${np > n ? "posible compra" : "posible venta"} al cierre`, cuerpo: `Con el precio actual (${px(m, pv.precio)}) cerraría con ${np}/6 reglas; hoy tiene ${n}/6. Se confirma a las 7:00 p. m.`, tag: "prov-" + m });
+    }
+  }
+  ls.set("v4_prov_avisos", Object.fromEntries(Object.entries(hecho).filter(([k]) => k.startsWith(hoy))));
+}
+function permisoTexto() {
+  const p = "Notification" in window ? Notification.permission : "no";
+  $("permiso").textContent = p === "granted" ? "Notificaciones activadas en este dispositivo." : p === "denied" ? "Las notificaciones están bloqueadas: actívalas en los ajustes del navegador para este sitio." : p === "no" ? "Este navegador no permite notificaciones aquí (en iPhone, instala primero la app en la pantalla de inicio)." : "Notificaciones desactivadas.";
+  $("activar").hidden = p === "granted" || p === "no";
+}
+$("activar").addEventListener("click", async () => {
+  try { await Notification.requestPermission(); } catch (e) {}
+  permisoTexto();
+  try { if (reg && "periodicSync" in reg) await reg.periodicSync.register("senales-v4", { minInterval: 4 * 3600 * 1000 }); } catch (e) {}
+});
+$("probar").addEventListener("click", () => avisar({ titulo: "Prueba de alerta", cuerpo: "Así se verá el aviso cuando cambie la señal V4.", tag: "prueba" }));
+for (const id of ["opt-cierre", "opt-prov"]) { $(id).checked = ls.get("v4_" + id, $(id).checked); $(id).addEventListener("change", e => ls.set("v4_" + id, e.target.checked)); }
+
+// ---------- datos ----------
+async function calcular() {
+  if (calculando) return; calculando = true;
+  try {
+    const r = await V4.calcular(vivo); R = r; ultimoCalc = Date.now(); ls.set("v4_ultimo", r); pintar();
+    const a = await V4.revisarCambio(r);
+    if (a && $("opt-cierre").checked) avisar({ ...a, tag: "v4-cierre" });
+    revisarProvisional();
+  } catch (e) {
+    $("resumen").textContent = "No pude leer Binance (" + e.message + "). Reintento en un minuto." + (R ? " Mostrando los últimos datos guardados." : "");
+  } finally { calculando = false; }
+}
+function socket(i = 0) {
+  const hosts = ["wss://data-stream.binance.vision/stream", "wss://stream.binance.com:9443/stream"];
+  const ws = new WebSocket(`${hosts[i % 2]}?streams=${MON.map(m => m.toLowerCase() + "usdt@miniTicker").join("/")}`);
+  ws.onopen = () => { $("dot").className = "dot ok"; $("conn").textContent = "En vivo"; };
+  ws.onmessage = e => {
+    const d = JSON.parse(e.data).data, m = d.s.replace("USDT", ""); vivo[m] = +d.c; cambio24[m] = +d.c / +d.o - 1;
+    if (!R) return; const x = R.monedas[m], el = $("p-" + m);
+    if (el) { el.textContent = px(m, vivo[m]); const dd = vivo[m] / x.cierre - 1, de = $("d-" + m); de.textContent = pc(dd) + " hoy"; de.className = dd >= 0 ? "up" : "dn"; }
+  };
+  ws.onclose = () => { $("dot").className = "dot mal"; $("conn").textContent = "Reconectando…"; setTimeout(() => socket(i + 1), 3000); };
+  ws.onerror = () => ws.close();
+}
+function reloj() {
+  const now = new Date(), cierre = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1), falta = cierre - now;
+  $("cuenta").textContent = `Cierre en ${Math.floor(falta / 3600000)} h ${Math.floor(falta % 3600000 / 60000)} min (7:00 p. m.)`;
+  const ultimoCerrado = new Date(cierre - 86400000 - 1).toISOString().slice(0, 10);
+  if (R && ultimoCerrado > R.monedas.BTC.fecha && Date.now() - ultimoCalc > 60000) calcular();   // pasó el cierre: nueva señal
+}
+
+// ---------- arranque ----------
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { reg = r; }).catch(() => {});
+let aviso = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); aviso = e; $("instalar").hidden = false; });
+$("instalar").addEventListener("click", () => { if (aviso) { aviso.prompt(); aviso = null; $("instalar").hidden = true; } });
+permisoTexto(); V4.leer("alertas").then(l => pintarHistorial(l || []));
+pintar(); calcular(); socket(); reloj();
+setInterval(reloj, 20000);
+setInterval(() => calcular(), 60000);   // recalcula "si cerrara ahora" con el precio en vivo (velas en caché 10 min)
+document.addEventListener("visibilitychange", () => { if (!document.hidden) calcular(); });
+}
+</script>
+</body>
+</html>
